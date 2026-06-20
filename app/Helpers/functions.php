@@ -1,0 +1,679 @@
+<?php
+// ============================================
+// ÂÑÏÎÌÎÃÀÒÅËÜÍÛÅ ÔÓÍÊÖÈÈ
+// ============================================
+
+require_once __DIR__ . '/TimeHelper.php';
+require_once __DIR__ . '/../../config/config.php';
+
+// ============================================
+// ÏÎÄÊËŞ×ÅÍÈÅ Ê ÁÄ (ÏĞßÌÎ ÇÄÅÑÜ, ÍÀÄ¨ÆÍÎ)
+// ============================================
+
+function getDB()
+{
+    try {
+        $pdo = new \PDO('sqlite:' . __DIR__ . '/../../config/database.sqlite');
+        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+        $pdo->setAttribute(\PDO::ATTR_TIMEOUT, 10);
+        return $pdo;
+    } catch (\PDOException $e) {
+        die("Îøèáêà ÁÄ: " . $e->getMessage());
+    }
+}
+
+// ============================================
+// ĞÎËÈ ÏÎËÜÇÎÂÀÒÅËÅÉ
+// ============================================
+
+function isAdmin()
+{
+    return isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin';
+}
+
+function isLoggedIn()
+{
+    return isset($_SESSION['user_id']);
+}
+
+// ============================================
+// ÀÂÒÎÌÀÒÈ×ÅÑÊÀß Î×ÈÑÒÊÀ
+// ============================================
+
+function cleanupCompletedFlights()
+{
+    $pdo = getDB();
+    $deletedCount = 0;
+
+    try {
+        $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+        $tableExists = $stmtCheck->fetch();
+
+        $currentDate = getLocalDate();
+        $timeThreshold = getLocalTimeThreshold(10);
+
+        $stmt = $pdo->query("
+            SELECT id FROM flights 
+            WHERE date < '$currentDate'
+               OR (date = '$currentDate' AND time <= '$timeThreshold')
+        ");
+        $completedFlights = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+
+        foreach ($completedFlights as $flightId) {
+            if ($tableExists) {
+                $stmtUpdate = $pdo->prepare("
+                    UPDATE archived_flights 
+                    SET status = 'completed', updated_at = datetime('now')
+                    WHERE original_id = ?
+                ");
+                $stmtUpdate->execute([$flightId]);
+            }
+
+            $stmtDeleteSeats = $pdo->prepare("DELETE FROM seats WHERE flight_id = ?");
+            $stmtDeleteSeats->execute([$flightId]);
+
+            $stmtDeleteFD = $pdo->prepare("DELETE FROM flight_departments WHERE flight_id = ?");
+            $stmtDeleteFD->execute([$flightId]);
+
+            $stmtDelete = $pdo->prepare("DELETE FROM flights WHERE id = ?");
+            $stmtDelete->execute([$flightId]);
+
+            $deletedCount++;
+        }
+
+        return $deletedCount;
+
+    } catch (\PDOException $e) {
+        error_log("Îøèáêà î÷èñòêè: " . $e->getMessage());
+        return 0;
+    }
+}
+
+function autoCleanup()
+{
+    if (session_status() === PHP_SESSION_NONE) {
+        session_start();
+    }
+
+    $lastCleanup = isset($_SESSION['last_cleanup']) ? $_SESSION['last_cleanup'] : 0;
+    $currentTime = time();
+
+    if ($currentTime - $lastCleanup > 300) {
+        $_SESSION['last_cleanup'] = $currentTime;
+        $count = cleanupCompletedFlights();
+        if ($count > 0) {
+            error_log("Î÷èùåíî çàâåğø¸ííûõ ğåéñîâ: $count");
+        }
+    }
+}
+
+// ============================================
+// ÏÎËÜÇÎÂÀÒÅËÈ
+// ============================================
+
+function getUserByLogin($login)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT * FROM users WHERE login = ?");
+    $stmt->execute([$login]);
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
+}
+
+function createUser($login, $password, $full_name = '', $role = 'user', $department_id = null)
+{
+    $pdo = getDB();
+    $hash = password_hash($password, PASSWORD_DEFAULT);
+    $stmt = $pdo->prepare("INSERT INTO users (login, password_hash, full_name, role, department_id) VALUES (?, ?, ?, ?, ?)");
+    $stmt->execute([$login, $hash, $full_name, $role, $department_id]);
+    return $pdo->lastInsertId();
+}
+
+function getUserDepartment($userId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT d.* FROM departments d
+        JOIN users u ON u.department_id = d.id
+        WHERE u.id = ?
+    ");
+    $stmt->execute([$userId]);
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
+}
+
+function getUserDepartmentId($userId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT department_id FROM users WHERE id = ?");
+    $stmt->execute([$userId]);
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+    return $result ? $result['department_id'] : null;
+}
+
+function getAllDepartments()
+{
+    $pdo = getDB();
+    return $pdo->query("SELECT * FROM departments ORDER BY name")->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getDepartmentById($id)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT * FROM departments WHERE id = ?");
+    $stmt->execute([$id]);
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
+}
+
+function getDepartments()
+{
+    $pdo = getDB();
+    return $pdo->query("SELECT * FROM departments ORDER BY name")->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+// ============================================
+// ĞÅÉÑÛ
+// ============================================
+
+function createFlight($name, $date, $time, $adminId, $departmentId = null)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("INSERT INTO flights (name, date, time, created_by, department_id, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))");
+    $stmt->execute([$name, $date, $time, $adminId, $departmentId]);
+    $flightId = $pdo->lastInsertId();
+
+    saveFlightToArchive($flightId);
+
+    return $flightId;
+}
+
+function getFlights()
+{
+    $pdo = getDB();
+    $currentDate = getLocalDate();
+    $timeThreshold = getLocalTimeThreshold(10);
+
+    $stmt = $pdo->query("
+        SELECT f.*, u.login as creator 
+        FROM flights f 
+        JOIN users u ON f.created_by = u.id 
+        WHERE f.date > '$currentDate'
+           OR (f.date = '$currentDate' AND f.time > '$timeThreshold')
+        ORDER BY f.date ASC, f.time ASC
+    ");
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getFlight($flightId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT * FROM flights WHERE id = ?");
+    $stmt->execute([$flightId]);
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
+}
+
+function getFlightsCount()
+{
+    $pdo = getDB();
+    $stmt = $pdo->query("SELECT COUNT(*) FROM flights");
+    return $stmt->fetchColumn();
+}
+
+function getUpcomingFlights($limit = 5)
+{
+    $pdo = getDB();
+    $currentDate = getLocalDate();
+    $timeThreshold = getLocalTimeThreshold(10);
+
+    $stmt = $pdo->query("
+        SELECT
+            f.*,
+            u.login as creator,
+            (SELECT COUNT(*) FROM seats WHERE flight_id = f.id) as total_seats,
+            (SELECT COUNT(*) FROM seats WHERE flight_id = f.id AND status = 'booked') as booked_seats,
+            (SELECT COUNT(*) FROM seats WHERE flight_id = f.id AND status = 'free') as free_seats,
+            (SELECT COUNT(*) FROM seats WHERE flight_id = f.id AND department_id = 999 AND status = 'free') as common_free
+        FROM flights f
+        JOIN users u ON f.created_by = u.id
+        WHERE f.date > '$currentDate'
+           OR (f.date = '$currentDate' AND f.time > '$timeThreshold')
+        ORDER BY f.date ASC, f.time ASC
+        LIMIT $limit
+    ");
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+// ============================================
+// ÎÒÄÅËÛ (ÑÂßÇÜ Ñ ĞÅÉÑÀÌÈ)
+// ============================================
+
+function addDepartmentToFlight($flightId, $departmentId, $totalSeats)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("INSERT INTO flight_departments (flight_id, department_id, total_seats) VALUES (?, ?, ?)");
+    $stmt->execute([$flightId, $departmentId, $totalSeats]);
+    $fdId = $pdo->lastInsertId();
+
+    $seatStmt = $pdo->prepare("INSERT INTO seats (flight_id, department_id, seat_number, status) VALUES (?, ?, ?, 'free')");
+    $maxSeat = $pdo->query("SELECT MAX(seat_number) as max FROM seats WHERE flight_id = $flightId")->fetch()['max'] ?? 0;
+    for ($i = 1; $i <= $totalSeats; $i++) {
+        $seatStmt->execute([$flightId, $departmentId, $maxSeat + $i]);
+    }
+
+    saveFlightToArchive($flightId);
+    return $fdId;
+}
+
+function getFlightDepartments($flightId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT fd.*, d.name as dept_name 
+        FROM flight_departments fd
+        JOIN departments d ON fd.department_id = d.id
+        WHERE fd.flight_id = ?
+        ORDER BY d.name
+    ");
+    $stmt->execute([$flightId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getTotalSeatsForDepartment($flightId, $departmentId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT total_seats FROM flight_departments WHERE flight_id = ? AND department_id = ?");
+    $stmt->execute([$flightId, $departmentId]);
+    $result = $stmt->fetch(\PDO::FETCH_ASSOC);
+    return $result ? (int) $result['total_seats'] : 0;
+}
+
+function getDepartmentBookedCount($flightId, $departmentId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT COUNT(*) as count FROM seats WHERE flight_id = ? AND department_id = ? AND status = 'booked'");
+    $stmt->execute([$flightId, $departmentId]);
+    return (int) ($stmt->fetch()['count'] ?? 0);
+}
+
+function getFreeSeatsByDepartment($flightId, $departmentId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT * FROM seats WHERE flight_id = ? AND department_id = ? AND status = 'free' ORDER BY seat_number");
+    $stmt->execute([$flightId, $departmentId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getSeatsByDepartment($flightId, $departmentId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT * FROM seats WHERE flight_id = ? AND department_id = ? ORDER BY seat_number");
+    $stmt->execute([$flightId, $departmentId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getUserBookedSeats($userId, $flightId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("SELECT * FROM seats WHERE flight_id = ? AND booked_by = ? AND status = 'booked'");
+    $stmt->execute([$flightId, $userId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+// ============================================
+// ÁĞÎÍÈĞÎÂÀÍÈÅ
+// ============================================
+
+function bookSeat($seatId, $userId, $occupantName, $occupantEmployeeId, $maxRetries = 5)
+{
+    $pdo = getDB();
+    $attempt = 0;
+
+    while ($attempt < $maxRetries) {
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE seats 
+                SET status = 'booked', 
+                    booked_by = ?, 
+                    occupant_name = ?, 
+                    occupant_employee_id = ? 
+                WHERE id = ? AND status = 'free'
+            ");
+            $stmt->execute([$userId, $occupantName, $occupantEmployeeId, $seatId]);
+
+            if ($stmt->rowCount() > 0) {
+                $stmtFlight = $pdo->prepare("SELECT flight_id FROM seats WHERE id = ?");
+                $stmtFlight->execute([$seatId]);
+                $flightId = $stmtFlight->fetchColumn();
+                if ($flightId) {
+                    saveFlightToArchive($flightId);
+                }
+                return true;
+            }
+            return false;
+
+        } catch (\PDOException $e) {
+            if (strpos($e->getMessage(), 'database is locked') !== false) {
+                $attempt++;
+                usleep(200000 * $attempt);
+                continue;
+            }
+            throw $e;
+        }
+    }
+    return false;
+}
+
+function releaseUserSeats($userId, $flightId, $maxRetries = 5)
+{
+    $pdo = getDB();
+    $attempt = 0;
+    $count = 0;
+
+    while ($attempt < $maxRetries) {
+        try {
+            $stmt = $pdo->prepare("
+                UPDATE seats 
+                SET status = 'free', 
+                    booked_by = NULL, 
+                    occupant_name = NULL, 
+                    occupant_employee_id = NULL 
+                WHERE flight_id = ? AND booked_by = ? AND status = 'booked'
+            ");
+            $stmt->execute([$flightId, $userId]);
+            $count = $stmt->rowCount();
+
+            if ($count > 0) {
+                saveFlightToArchive($flightId);
+            }
+            return $count;
+
+        } catch (\PDOException $e) {
+            if (strpos($e->getMessage(), 'database is locked') !== false) {
+                $attempt++;
+                usleep(200000 * $attempt);
+                continue;
+            }
+            throw $e;
+        }
+    }
+    return 0;
+}
+
+function getSeatOccupantInfo($seatId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT s.*, 
+               d.name as dept_name,
+               u.login as booked_by_login
+        FROM seats s
+        LEFT JOIN departments d ON s.department_id = d.id
+        LEFT JOIN users u ON s.booked_by = u.id
+        WHERE s.id = ?
+    ");
+    $stmt->execute([$seatId]);
+    return $stmt->fetch(\PDO::FETCH_ASSOC);
+}
+
+function getFlightSeats($flightId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT s.*, d.name as dept_name 
+        FROM seats s
+        JOIN departments d ON s.department_id = d.id
+        WHERE s.flight_id = ?
+        ORDER BY s.seat_number
+    ");
+    $stmt->execute([$flightId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getAvailableSeatsCount($flightId, $departmentId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*) as count FROM seats 
+        WHERE flight_id = ? AND department_id = ? AND status = 'free'
+    ");
+    $stmt->execute([$flightId, $departmentId]);
+    $myFree = $stmt->fetch()['count'] ?? 0;
+
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*) as count FROM seats 
+        WHERE flight_id = ? AND department_id IS NULL AND status = 'free'
+    ");
+    $stmt->execute([$flightId]);
+    $commonFree = $stmt->fetch()['count'] ?? 0;
+
+    return $myFree + $commonFree;
+}
+
+function getDepartmentSeatsWithCommon($flightId, $departmentId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT s.*, 
+               COALESCE(d.name, 'Îáùèé') as dept_name, 
+               d.id as dept_id,
+               u.login as booked_by_login
+        FROM seats s
+        LEFT JOIN departments d ON s.department_id = d.id
+        LEFT JOIN users u ON s.booked_by = u.id
+        WHERE s.flight_id = ? 
+          AND (s.department_id = ? OR s.department_id IS NULL)
+        ORDER BY s.seat_number
+    ");
+    $stmt->execute([$flightId, $departmentId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getFlightDeptStats($flightId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT 
+            COALESCE(d.id, 0) as id,
+            COALESCE(d.name, 'Îáùèé') as name,
+            COUNT(s.id) as total,
+            SUM(CASE WHEN s.status = 'free' THEN 1 ELSE 0 END) as free,
+            SUM(CASE WHEN s.status = 'booked' THEN 1 ELSE 0 END) as booked
+        FROM seats s
+        LEFT JOIN departments d ON s.department_id = d.id
+        WHERE s.flight_id = ?
+        GROUP BY COALESCE(d.id, 0)
+        ORDER BY CASE WHEN d.id IS 999 THEN 1 ELSE 0 END, d.name
+    ");
+    $stmt->execute([$flightId]);
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+// ============================================
+// ÀĞÕÈÂ
+// ============================================
+
+function saveFlightToArchive($flightId)
+{
+    $pdo = getDB();
+
+    $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+    if (!$stmtCheck->fetch()) {
+        return false;
+    }
+
+    $stmt = $pdo->prepare("SELECT * FROM flights WHERE id = ?");
+    $stmt->execute([$flightId]);
+    $flight = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+    if (!$flight)
+        return false;
+
+    $stmtSeats = $pdo->prepare("
+        SELECT s.*, d.name as dept_name,
+               u.login as booked_by_login
+        FROM seats s
+        JOIN departments d ON s.department_id = d.id
+        LEFT JOIN users u ON s.booked_by = u.id
+        WHERE s.flight_id = ?
+        ORDER BY s.seat_number
+    ");
+    $stmtSeats->execute([$flightId]);
+    $seats = $stmtSeats->fetchAll(\PDO::FETCH_ASSOC);
+
+    $stmtDepts = $pdo->prepare("
+        SELECT fd.*, d.name as dept_name
+        FROM flight_departments fd
+        JOIN departments d ON fd.department_id = d.id
+        WHERE fd.flight_id = ?
+    ");
+    $stmtDepts->execute([$flightId]);
+    $departments = $stmtDepts->fetchAll(\PDO::FETCH_ASSOC);
+
+    $status = 'active';
+    $currentDate = getLocalDate();
+    $currentTime = getLocalTimeOnly();
+
+    if ($flight['date'] < $currentDate || ($flight['date'] == $currentDate && $flight['time'] <= $currentTime)) {
+        $status = 'completed';
+    }
+
+    $stmtCheck = $pdo->prepare("SELECT id FROM archived_flights WHERE original_id = ?");
+    $stmtCheck->execute([$flightId]);
+    $exists = $stmtCheck->fetch();
+
+    if ($exists) {
+        $stmtUpdate = $pdo->prepare("
+            UPDATE archived_flights 
+            SET name = ?, date = ?, time = ?, 
+                updated_at = datetime('now'),
+                status = ?,
+                seats_data = ?,
+                departments_data = ?
+            WHERE original_id = ?
+        ");
+        $stmtUpdate->execute([
+            $flight['name'],
+            $flight['date'],
+            $flight['time'],
+            $status,
+            json_encode($seats, JSON_UNESCAPED_UNICODE),
+            json_encode($departments, JSON_UNESCAPED_UNICODE),
+            $flightId
+        ]);
+        return $exists['id'];
+    } else {
+        $stmtInsert = $pdo->prepare("
+            INSERT INTO archived_flights (
+                original_id, name, date, time, created_by, created_at, updated_at,
+                status, seats_data, departments_data
+            ) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?)
+        ");
+        $stmtInsert->execute([
+            $flightId,
+            $flight['name'],
+            $flight['date'],
+            $flight['time'],
+            $flight['created_by'],
+            $status,
+            json_encode($seats, JSON_UNESCAPED_UNICODE),
+            json_encode($departments, JSON_UNESCAPED_UNICODE)
+        ]);
+        return $pdo->lastInsertId();
+    }
+}
+
+function getArchivedFlights($status = null)
+{
+    $pdo = getDB();
+
+    $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+    if (!$stmtCheck->fetch()) {
+        return [];
+    }
+
+    $sql = "
+        SELECT af.*, u.login as creator 
+        FROM archived_flights af
+        JOIN users u ON af.created_by = u.id
+    ";
+
+    if ($status) {
+        $sql .= " WHERE af.status = ? ORDER BY af.date DESC, af.time DESC";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute([$status]);
+    } else {
+        $sql .= " ORDER BY af.date DESC, af.time DESC";
+        $stmt = $pdo->query($sql);
+    }
+
+    return $stmt->fetchAll(\PDO::FETCH_ASSOC);
+}
+
+function getArchivedFlight($id)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT af.*, u.login as creator 
+        FROM archived_flights af
+        JOIN users u ON af.created_by = u.id
+        WHERE af.id = ?
+    ");
+    $stmt->execute([$id]);
+    $flight = $stmt->fetch(\PDO::FETCH_ASSOC);
+
+    if ($flight) {
+        $flight['seats_data'] = json_decode($flight['seats_data'], true);
+        $flight['departments_data'] = json_decode($flight['departments_data'], true);
+    }
+
+    return $flight;
+}
+
+function getArchivedFlightsCount()
+{
+    $pdo = getDB();
+
+    $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+    if (!$stmtCheck->fetch()) {
+        return 0;
+    }
+
+    $stmt = $pdo->query("SELECT COUNT(*) FROM archived_flights");
+    return $stmt->fetchColumn();
+}
+
+function deleteArchivedFlight($id)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("DELETE FROM archived_flights WHERE id = ?");
+    $stmt->execute([$id]);
+    return $stmt->rowCount() > 0;
+}
+
+function getArchivedFlightWithCreator($id)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT af.*, 
+               u.full_name as creator_name,
+               d.name as creator_dept
+        FROM archived_flights af
+        JOIN users u ON af.created_by = u.id
+        LEFT JOIN departments d ON u.department_id = d.id
+        WHERE af.id = ?
+    ");
+    $stmt->execute([$id]);
+    $flight = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if ($flight) {
+        $flight['seats_data'] = json_decode($flight['seats_data'], true);
+        $flight['departments_data'] = json_decode($flight['departments_data'], true);
+
+        // Äîáàâëÿåì ÔÈÎ âëàäåëüöà â ìåñòà
+        if (!empty($flight['seats_data'])) {
+            foreach ($flight['seats_data'] as &$seat) {
+                // Çäåñü ìîæíî äîáàâèòü ïîäñòàíîâêó ÔÈÎ, åñëè íóæíî
+            }
+        }
+    }
+
+    return $flight;
+}

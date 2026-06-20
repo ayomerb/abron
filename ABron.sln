@@ -1,0 +1,25 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.2.11408.102 d18.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{13B669BE-BB05-4DDF-9536-439F39A36129}") = "ABron", "ABron.phpproj", "{3AB268B2-2E92-7406-B509-58FBF76328C0}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3AB268B2-2E92-7406-B509-58FBF76328C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3AB268B2-2E92-7406-B509-58FBF76328C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3AB268B2-2E92-7406-B509-58FBF76328C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3AB268B2-2E92-7406-B509-58FBF76328C0}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {FDC187EA-20C8-47C2-AD8A-1E5BAF5DDB3C}
+	EndGlobalSection
+EndGlobal

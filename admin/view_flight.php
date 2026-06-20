@@ -1,0 +1,297 @@
+<?php
+session_start();
+$pageTitle = 'Просмотр рейса';
+
+// ===== ПОДКЛЮЧАЕМ ЯДРО =====
+require_once __DIR__ . '/../app/autoload.php';
+require_once __DIR__ . '/../app/Helpers/functions.php';
+require_once __DIR__ . '/../config/config.php';
+
+// ===== ПОДКЛЮЧАЕМ ШАПКУ =====
+require_once __DIR__ . '/../views/layouts/header.php';
+
+if (!isLoggedIn() || !isAdmin()) {
+    header('Location: /public/login.php');
+    exit;
+}
+
+$flightId = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+
+if (!$flightId) {
+    header('Location: manage_flights.php');
+    exit;
+}
+
+$pdo = getDB();
+
+$stmt = $pdo->prepare("
+    SELECT f.*, u.login as creator 
+    FROM flights f
+    JOIN users u ON f.created_by = u.id
+    WHERE f.id = ?
+");
+$stmt->execute([$flightId]);
+$flight = $stmt->fetch(PDO::FETCH_ASSOC);
+
+if (!$flight) {
+    header('Location: manage_flights.php');
+    exit;
+}
+
+$stmt = $pdo->prepare("
+    SELECT s.*, 
+       d.name as dept_name, 
+       d.id as dept_id,
+       u.full_name as booked_by_name,
+       s.occupant_name,
+       s.occupant_employee_id
+FROM seats s
+LEFT JOIN departments d ON s.department_id = d.id
+LEFT JOIN users u ON s.booked_by = u.id
+WHERE s.flight_id = ?
+ORDER BY s.seat_number
+");
+$stmt->execute([$flightId]);
+$seats = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+$departments = getAllDepartments();
+
+$error = '';
+$success = '';
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_seats'])) {
+    $selectedSeats = isset($_POST['selected_seats']) ? json_decode($_POST['selected_seats'], true) : [];
+    $departmentId = isset($_POST['department_id']) ? (int) $_POST['department_id'] : 0;
+
+    if (empty($selectedSeats)) {
+        $error = 'Выберите хотя бы одно место';
+    } elseif ($departmentId < 1) {
+        $error = 'Выберите отдел';
+    } else {
+        try {
+            $pdo->beginTransaction();
+            $assigned = 0;
+
+            foreach ($selectedSeats as $seatId) {
+                $stmt = $pdo->prepare("UPDATE seats SET department_id = ? WHERE id = ? AND flight_id = ? AND status = 'free'");
+                $stmt->execute([$departmentId, $seatId, $flightId]);
+                if ($stmt->rowCount() > 0) {
+                    $assigned++;
+                }
+            }
+
+            $pdo->commit();
+
+            if ($assigned > 0) {
+                $success = "✅ Успешно назначено $assigned мест отделу!";
+                $stmt = $pdo->prepare("
+                    SELECT s.*, d.name as dept_name, d.id as dept_id,
+                           u.login as booked_by_login
+                    FROM seats s
+                    LEFT JOIN departments d ON s.department_id = d.id
+                    LEFT JOIN users u ON s.booked_by = u.id
+                    WHERE s.flight_id = ?
+                    ORDER BY s.seat_number
+                ");
+                $stmt->execute([$flightId]);
+                $seats = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            } else {
+                $error = 'Не удалось назначить места (возможно, они уже заняты)';
+            }
+        } catch (PDOException $e) {
+            $pdo->rollBack();
+            $error = 'Ошибка базы данных: ' . $e->getMessage();
+        }
+    }
+}
+
+$totalSeats = count($seats);
+$bookedSeats = count(array_filter($seats, function ($s) {
+    return $s['status'] === 'booked';
+}));
+$freeSeats = $totalSeats - $bookedSeats;
+
+$deptStats = getFlightDeptStats($flightId);
+
+function renderSeatAdmin($seatData)
+{
+    if (!$seatData) {
+        return '<div class="view-seat disabled">?</div>';
+    }
+
+    $seatId = (int) ($seatData['id'] ?? 0);
+    $seatNumber = (int) ($seatData['seat_number'] ?? 0);
+    $status = $seatData['status'] ?? 'free';
+    $deptId = (int) ($seatData['dept_id'] ?? 0);
+    $deptName = htmlspecialchars($seatData['dept_name'] ?? 'Общий');
+    // ===== БЕРЁМ ФИО ИЗ booked_by_name, А НЕ ID =====
+    $bookedByName = htmlspecialchars($seatData['booked_by_name'] ?? $seatData['booked_by_login'] ?? '');
+    $occupantName = htmlspecialchars($seatData['occupant_name'] ?? '');
+    $occupantEmployeeId = htmlspecialchars($seatData['occupant_employee_id'] ?? '');
+    $isNull = $seatData['dept_id'] === null;
+    $isCommon = ($seatData['dept_id'] == 999);
+
+    $classes = ['view-seat'];
+    $label = $seatNumber;
+    $title = "Место $seatNumber";
+    $canSelect = ($status === 'free');
+
+    if ($status === 'booked') {
+        $classes[] = 'booked';
+        $title = "Место $seatNumber\n";
+        $title .= "Пассажир: $occupantName\n";
+        $title .= "Табельный: $occupantEmployeeId\n";
+        $title .= "Занял: $bookedByName\n";
+        $title .= "Отдел: $deptName";
+    } elseif ($isCommon) {
+        $classes[] = 'free-common';
+        $title .= " (Общий отдел)";
+        $canSelect = true;
+    } elseif ($isNull) {
+        $classes[] = 'free-null';
+        $title .= " (Без отдела)";
+    } else {
+        $classes[] = 'free';
+        $title .= " ($deptName)";
+    }
+
+    $html = '<div class="' . implode(' ', $classes) . '"';
+    $html .= ' title="' . $title . '"';
+    $html .= ' data-seat-id="' . $seatId . '"';
+    $html .= ' data-seat-number="' . $seatNumber . '"';
+    $html .= ' data-dept-id="' . ($seatData['dept_id'] ?? 'null') . '"';
+    $html .= ' data-occupant="' . $occupantName . '"';
+    $html .= ' data-employee-id="' . $occupantEmployeeId . '"';
+    $html .= ' data-booked-by="' . $bookedByName . '"';
+    $html .= ' data-dept-name="' . $deptName . '"';
+    $html .= ' data-status="' . $status . '"';
+
+    if ($status === 'booked') {
+        $html .= ' onmouseenter="showSeatInfo(this, \'view-seat-tooltip\')" onmouseleave="hideSeatInfo()"';
+    }
+
+    if ($canSelect) {
+        $html .= ' onclick="viewToggleSeat(' . $seatId . ', ' . $seatNumber . ')"';
+    }
+    $html .= '>';
+    $html .= '<span class="seat-number">' . $label . '</span>';
+    $html .= '</div>';
+
+    return $html;
+}
+?>
+
+<div class="container view-container">
+    <div class="view-flight-header">
+        <div>
+            <div class="flight-title">✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?></div>
+            <div class="flight-meta">
+                <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
+                <span>🕐 <?= htmlspecialchars($flight['time'] ?? '12:00') ?></span>
+                <span>👤 Создал: <?= htmlspecialchars($flight['creator']) ?></span>
+            </div>
+        </div>
+        <a href="manage_flights.php" class="btn-back">← Назад</a>
+    </div>
+    
+    <?php if ($error): ?>
+        <div class="view-message error"><?= htmlspecialchars($error) ?></div>
+    <?php endif; ?>
+    <?php if ($success): ?>
+        <div class="view-message success"><?= htmlspecialchars($success) ?></div>
+    <?php endif; ?>
+    
+    <div class="view-stats-grid">
+        <div class="stat-card">
+            <div class="number blue"><?= $totalSeats ?></div>
+            <div class="label">Всего мест</div>
+        </div>
+        <div class="stat-card">
+            <div class="number green"><?= $freeSeats ?></div>
+            <div class="label">Свободно</div>
+        </div>
+        <div class="stat-card">
+            <div class="number red"><?= $bookedSeats ?></div>
+            <div class="label">Занято</div>
+        </div>
+    </div>
+    
+    <div class="view-dept-stats">
+        <?php foreach ($deptStats as $dept):
+            $isCommon = ($dept['id'] == 999);
+            ?>
+            <div class="stat-card <?= $isCommon ? 'common-dept' : '' ?>" 
+                 data-dept-id="<?= $dept['id'] ?>"
+                 onclick="viewHighlightDept(<?= $dept['id'] ?>, this)">
+                <div class="dept-name"><?= htmlspecialchars($dept['name']) ?></div>
+                <div class="dept-counts">
+                    <span class="free">Свободно <?= $dept['free'] ?></span>
+                    <span class="booked">Занято <?= $dept['booked'] ?></span>
+                    <span class="total">Всего <?= $dept['total'] ?></span>
+                </div>
+            </div>
+        <?php endforeach; ?>
+    </div>
+    
+    <div class="view-assign-panel">
+        <span class="info">🪑 Выбрано мест: <strong id="selectedCount">0</strong></span>
+        <span style="color:#888; font-size:0.85rem;">(кликайте по зелёным местам)</span>
+        <form method="POST" id="assignForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <input type="hidden" name="selected_seats" id="selectedSeatsInput" value="">
+            <select name="department_id" id="departmentSelect" required>
+                <option value="">— Выберите отдел —</option>
+                <?php foreach ($departments as $dept): ?>
+                    <option value="<?= $dept['id'] ?>"><?= htmlspecialchars($dept['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <button type="submit" name="assign_seats" class="btn" id="assignBtn" disabled>📌 Назначить</button>
+        </form>
+    </div>
+    
+    <div class="view-legend">
+        <span class="view-legend-item"><span class="dot free"></span> Свободно</span>
+        <span class="view-legend-item"><span class="dot free-common"></span> Общий отдел</span>
+        <span class="view-legend-item"><span class="dot selected"></span> Выбрано</span>
+        <span class="view-legend-item"><span class="dot booked"></span> Занято</span>
+        <span class="view-legend-item"><span class="dot highlight"></span> Подсвеченный отдел</span>
+    </div>
+    
+    <div class="view-plane-scheme">
+        <div class="view-plane-nose"></div>
+        <?php
+        $seatMap = [];
+        foreach ($seats as $seat) {
+            $seatMap[(int) $seat['seat_number']] = $seat;
+        }
+
+        $totalSeatsCount = 88;
+        for ($row = 1; $row <= 15; $row++) {
+            echo '<div class="view-row">';
+            echo '<span class="view-row-label">' . $row . '</span>';
+            echo '<div class="view-seat-group">';
+            for ($i = 0; $i < 3; $i++) {
+                $seatNum = ($row - 1) * 6 + $i + 1;
+                if ($seatNum <= $totalSeatsCount) {
+                    $seatData = $seatMap[$seatNum] ?? null;
+                    echo renderSeatAdmin($seatData);
+                }
+            }
+            echo '</div>';
+            echo '<div class="view-aisle">🚶</div>';
+            echo '<div class="view-seat-group">';
+            for ($i = 3; $i < 6; $i++) {
+                $seatNum = ($row - 1) * 6 + $i + 1;
+                if ($seatNum <= $totalSeatsCount) {
+                    $seatData = $seatMap[$seatNum] ?? null;
+                    echo renderSeatAdmin($seatData);
+                }
+            }
+            echo '</div>';
+            echo '</div>';
+        }
+        ?>
+        <div class="view-plane-tail"></div>
+    </div>
+</div>
+
+<?php require_once __DIR__ . '/../views/layouts/footer.php'; ?>
