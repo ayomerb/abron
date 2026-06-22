@@ -752,3 +752,172 @@ function getArchivedFlightWithCreator($id)
 
     return $flight;
 }
+
+// ============================================
+// ЗАПРОСЫ НА МЕСТА (ДОПОЛНИТЕЛЬНЫЕ ФУНКЦИИ)
+// ============================================
+
+/**
+ * Получить все активные рейсы для выбора в запросе
+ */
+function getActiveFlightsForRequest()
+{
+    $pdo = getDB();
+    $currentDate = getLocalDate();
+    $timeThreshold = getLocalTimeThreshold(10);
+
+    $stmt = $pdo->query("
+        SELECT f.*, 
+               u.full_name as creator_name,
+               d.name as creator_dept,
+               (SELECT COUNT(*) FROM seats WHERE flight_id = f.id) as total_seats,
+               (SELECT COUNT(*) FROM seats WHERE flight_id = f.id AND status = 'free') as free_seats
+        FROM flights f
+        JOIN users u ON f.created_by = u.id
+        LEFT JOIN departments d ON u.department_id = d.id
+        WHERE f.date > '$currentDate'
+           OR (f.date = '$currentDate' AND f.time > '$timeThreshold')
+        ORDER BY f.date ASC, f.time ASC
+    ");
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Получить места для принятия запроса (только своего отдела, без общих)
+ */
+function getSeatsForAcceptRequest($flightId, $userDeptId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT s.*, 
+               COALESCE(d.name, 'Общий') as dept_name, 
+               d.id as dept_id,
+               u.full_name as booked_by_name,
+               s.occupant_name,
+               s.occupant_employee_id
+        FROM seats s
+        LEFT JOIN departments d ON s.department_id = d.id
+        LEFT JOIN users u ON s.booked_by = u.id
+        WHERE s.flight_id = ?
+          AND s.department_id = ?
+          AND s.department_id != 999
+        ORDER BY s.seat_number
+    ");
+    $stmt->execute([$flightId, $userDeptId]);
+    return $stmt->fetchAll(PDO::FETCH_ASSOC);
+}
+
+/**
+ * Принять запрос и назначить место
+ */
+/**
+ * Принять запрос и назначить место
+ */
+/**
+ * Принять запрос и назначить место
+ */
+/**
+ * Принять запрос и назначить место
+ */
+function acceptRequestAndAssignSeat($requestId, $seatId, $userId)
+{
+    $pdo = getDB();
+
+    try {
+        $pdo->beginTransaction();
+
+        // Получаем запрос
+        $stmt = $pdo->prepare("SELECT * FROM flight_requests WHERE id = ? AND status = 'pending'");
+        $stmt->execute([$requestId]);
+        $request = $stmt->fetch();
+
+        if (!$request) {
+            return ['success' => false, 'error' => 'Запрос не найден или уже обработан'];
+        }
+
+        // Получаем отдел пользователя, который принимает
+        $userDeptId = getUserDepartmentId($userId);
+        if (!$userDeptId) {
+            return ['success' => false, 'error' => 'У вас не назначен отдел'];
+        }
+
+        // Проверяем, что место существует и принадлежит отделу пользователя
+        $stmt = $pdo->prepare("
+            SELECT * FROM seats WHERE id = ? AND flight_id = ? AND department_id = ?
+        ");
+        $stmt->execute([$seatId, $request['flight_id'], $userDeptId]);
+        $seat = $stmt->fetch();
+
+        if (!$seat) {
+            return ['success' => false, 'error' => 'Место не найдено или недоступно'];
+        }
+
+        // Обновляем место
+        $stmt = $pdo->prepare("
+            UPDATE seats 
+            SET status = 'booked',
+                booked_by = ?,
+                department_id = ?,
+                occupant_name = ?,
+                occupant_employee_id = ?
+            WHERE id = ?
+        ");
+        $stmt->execute([
+            $request['requester_id'],
+            $request['requester_dept_id'],
+            $request['occupant_name'],
+            $request['occupant_employee_id'],
+            $seatId
+        ]);
+
+        // Обновляем запрос
+        $stmt = $pdo->prepare("
+            UPDATE flight_requests 
+            SET status = 'accepted', 
+                accepted_by = ?,
+                accepted_seat_id = ?,
+                updated_at = NOW()
+            WHERE id = ?
+        ");
+        $stmt->execute([$userId, $seatId, $requestId]);
+
+        // ===== УДАЛЯЕМ ВСЕ УВЕДОМЛЕНИЯ ПО ЭТОМУ ЗАПРОСУ У ВСЕХ =====
+        $stmt = $pdo->prepare("DELETE FROM notifications WHERE request_id = ?");
+        $stmt->execute([$requestId]);
+
+        // ===== СОЗДАЕМ УВЕДОМЛЕНИЕ ТОЛЬКО СОЗДАТЕЛЮ =====
+        $flight = getFlight($request['flight_id']);
+
+        createNotification(
+            $request['requester_id'],
+            $requestId,
+            'request_accepted',
+            '✅ Ваш запрос на место принят!',
+            "Рейс: {$flight['name']} ({$flight['date']} {$flight['time']})\nМесто: {$seat['seat_number']}\nПассажир: {$request['occupant_name']}",
+            [
+                'flight_id' => $flight['id'],
+                'flight_name' => $flight['name'],
+                'flight_date' => $flight['date'],
+                'flight_time' => $flight['time'],
+                'seat_number' => $seat['seat_number'],
+                'occupant_name' => $request['occupant_name'],
+                'accepted_by' => $userId
+            ]
+        );
+
+        // Сохраняем в архив
+        saveFlightToArchive($request['flight_id']);
+
+        $pdo->commit();
+
+        return [
+            'success' => true,
+            'message' => 'Место успешно назначено!',
+            'seat_number' => $seat['seat_number']
+        ];
+
+    } catch (PDOException $e) {
+        $pdo->rollBack();
+        return ['success' => false, 'error' => 'Ошибка БД: ' . $e->getMessage()];
+    }
+}

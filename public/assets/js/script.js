@@ -704,3 +704,200 @@ document.addEventListener('click', function (e) {
         }
     }
 });
+
+// ============================================
+// УВЕДОМЛЕНИЯ (ДЛЯ ПОЛЬЗОВАТЕЛЕЙ)
+// ============================================
+
+let notificationInterval = null;
+let isNotificationOpen = false;
+
+function loadNotifications() {
+    fetch('/public/ajax/get_notifications.php')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const dotEl = document.getElementById('notificationDot');
+                const bellEl = document.getElementById('notificationBell');
+
+                const notifications = data.notifications || [];
+
+                // ===== ИСПРАВЛЕНО: преобразуем is_read в число =====
+                const unread = notifications.filter(n => parseInt(n.is_read) === 0);
+                const hasPending = unread.some(n => n.type === 'flight_request' && n.request_status === 'pending');
+                const count = unread.length;
+
+                // ===== ТОЛЬКО ТОЧКА, БЕЗ СЧЕТЧИКА =====
+                if (count > 0 || hasPending) {
+                    dotEl.style.display = 'block';
+                    bellEl.classList.add('has-notifications');
+                } else {
+                    dotEl.style.display = 'none';
+                    bellEl.classList.remove('has-notifications');
+                }
+
+                window.notificationsData = data.notifications || [];
+                window.hasActiveRequests = data.has_active_requests || false;
+            }
+        })
+        .catch(error => console.error('Error loading notifications:', error));
+}
+
+// ===== ПРИ ЗАГРУЗКЕ СТРАНИЦЫ =====
+document.addEventListener('DOMContentLoaded', function () {
+    loadNotifications();
+
+    if (notificationInterval) {
+        clearInterval(notificationInterval);
+    }
+    notificationInterval = setInterval(loadNotifications, 30000);
+});
+
+function toggleNotifications() {
+    const dropdown = document.getElementById('notificationDropdown');
+
+    if (isNotificationOpen) {
+        dropdown.style.display = 'none';
+        isNotificationOpen = false;
+        return;
+    }
+
+    dropdown.style.display = 'block';
+    isNotificationOpen = true;
+
+    const list = document.getElementById('notificationList');
+    const data = window.notificationsData || [];
+
+    // Показываем только непрочитанные
+    const unread = data.filter(n => parseInt(n.is_read) === 0);
+
+    if (unread.length === 0) {
+        list.innerHTML = '<div class="notification-empty">📭 Нет уведомлений</div>';
+    } else {
+        let html = unread.map(n => {
+            let actions = '';
+
+            // Активный запрос (pending) — показываем кнопки
+            if (n.type === 'flight_request' && n.request_status === 'pending') {
+                actions = `
+                    <div class="notification-actions">
+                        <button onclick="acceptRequest(${n.request_id})" class="btn-accept">✅ Принять</button>
+                        <button onclick="rejectRequest(${n.request_id})" class="btn-reject">❌ Отклонить</button>
+                    </div>
+                `;
+            }
+
+            // Принятый запрос — кнопка перехода
+            if (n.type === 'request_accepted') {
+                actions = `
+                    <div class="notification-actions">
+                        <a href="/public/booking.php?flight_id=${n.flight_id}" class="btn-view">✈️ Перейти на рейс</a>
+                    </div>
+                `;
+            }
+
+            // Отклоненный или истекший
+            if (n.type === 'request_rejected' || n.type === 'request_expired') {
+                actions = `
+                    <div class="notification-actions">
+                        <span class="status-badge ${n.type === 'request_rejected' ? 'rejected' : 'expired'}">
+                            ${n.type === 'request_rejected' ? '❌ Отклонен' : '⏰ Истек'}
+                        </span>
+                    </div>
+                `;
+            }
+
+            // ===== СОКРАЩЕННОЕ ОТОБРАЖЕНИЕ =====
+            let deptInfo = '';
+            if (n.requester_dept_name) {
+                deptInfo = `<div class="notification-dept">🏢 Отдел: ${n.requester_dept_name}</div>`;
+            }
+
+            // Время с иконками
+            let dateTimeInfo = '';
+            if (n.flight_date && n.flight_time) {
+                const dateObj = new Date(n.flight_date);
+                const dateStr = dateObj.toLocaleDateString();
+                const timeStr = n.flight_time.substring(0, 5);
+                dateTimeInfo = `<div class="notification-datetime">📅 ${dateStr} 🕐 ${timeStr}</div>`;
+            }
+
+            let reasonInfo = '';
+            if (n.reason) {
+                reasonInfo = `<div class="notification-reason">📝 ${n.reason}</div>`;
+            }
+
+            return `
+                <div class="notification-item unread" data-id="${n.id}">
+                    <div class="notification-title">${n.title}</div>
+                    ${deptInfo}
+                    ${dateTimeInfo}
+                    ${reasonInfo}
+                    ${actions}
+                    <div class="notification-time">${new Date(n.created_at).toLocaleString()}</div>
+                </div>
+            `;
+        }).join('');
+
+        list.innerHTML = html;
+    }
+}
+
+function closeNotifications() {
+    const dropdown = document.getElementById('notificationDropdown');
+    if (dropdown) {
+        dropdown.style.display = 'none';
+    }
+    isNotificationOpen = false;
+}
+
+function markAllAsRead() {
+    fetch('/public/ajax/mark_notification_read.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'all=true'
+    }).then(() => {
+        loadNotifications();
+        if (isNotificationOpen) {
+            closeNotifications();
+            setTimeout(() => toggleNotifications(), 100);
+        }
+    });
+}
+
+function acceptRequest(requestId) {
+    window.location.href = '/public/accept_request.php?id=' + requestId;
+}
+
+function rejectRequest(requestId) {
+    if (!confirm('Отклонить запрос?')) return;
+
+    fetch('/public/ajax/reject_request.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'request_id=' + requestId
+    }).then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                loadNotifications();
+                if (isNotificationOpen) {
+                    closeNotifications();
+                    setTimeout(() => toggleNotifications(), 100);
+                }
+            } else {
+                alert('Ошибка: ' + data.error);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('Произошла ошибка при отклонении запроса');
+        });
+}
+
+// Закрываем уведомления при клике вне
+document.addEventListener('click', function (e) {
+    const container = document.querySelector('.notification-container');
+    if (container && !container.contains(e.target)) {
+        closeNotifications();
+    }
+});

@@ -4315,3 +4315,1236 @@ body {
 html, body {
     overscroll-behavior: none;
 }
+
+/* ============================================
+   МОИ ЗАПРОСЫ (my_requests.php)
+   ============================================ */
+
+.my-requests-container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 20px 0;
+}
+
+.my-requests-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+    padding: 15px 20px;
+    background: #f8f9ff;
+    border-radius: 12px;
+    border: 1px solid #e8ecf1;
+}
+
+    .my-requests-header h2 {
+        margin: 0;
+        font-size: 1.5rem;
+        color: #333;
+    }
+
+    .my-requests-header .header-actions {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+
+        .my-requests-header .header-actions .btn {
+            padding: 10px 24px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-decoration: none;
+            font-size: 0.95rem;
+        }
+
+        .my-requests-header .header-actions .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+            .my-requests-header .header-actions .btn-primary:hover {
+                transform: scale(1.03);
+                box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+            }
+
+        .my-requests-header .header-actions .btn-secondary {
+            background: #888;
+            color: white;
+        }
+
+            .my-requests-header .header-actions .btn-secondary:hover {
+                background: #666;
+                transform: scale(1.03);
+            }
+
+/* ===== ВКЛАДКИ ===== */
+.my-requests-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+    padding: 12px 16px;
+    background: #f8f9ff;
+    border-radius: 12px;
+    border: 1px solid #e8ecf1;
+}
+
+.tab-btn {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    background: #f0f2f5;
+    color: #555;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.95rem;
+    transition: all 0.3s;
+}
+
+    .tab-btn:hover {
+        background: #e0e4e8;
+        transform: translateY(-1px);
+    }
+
+    .tab-btn.active {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+        box-shadow: 0 4px 12px rgba(102, 126, 234, 0.25);
+    }
+
+    .tab-btn .badge {
+        background: rgba(255, 255, 255, 0.2);
+        padding: 0 10px;
+        border-radius: 12px;
+        font-size: 0.75rem;
+        margin-left: 4px;
+    }
+
+    .tab-btn.active .badge {
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+/* ===== КОНТЕЙНЕР ВКЛАДОК ===== */
+.tab-content {
+    display: none;
+    background: #fffef7;
+    border-radius: 12px;
+    border: 1px solid #f0e8d8;
+    padding: 16px;
+    min-height: 200px;
+}
+
+    .tab-content.active {
+        display: block;
+    }
+
+/* ===== КАРТОЧКА ЗАПРОСА ===== */
+.request-card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 18px 22px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    border-left: 5px solid #ccc;
+    transition: all 0.3s;
+}
+
+    .request-card:hover {
+        transform: translateX(4px);
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    }
+
+    .request-card.pending {
+        border-left-color: #FFC107;
+    }
+
+    .request-card.accepted {
+        border-left-color: #4CAF50;
+    }
+
+    .request-card.rejected {
+        border-left-color: #e53935;
+    }
+
+    .request-card.expired {
+        border-left-color: #9E9E9E;
+    }
+
+    .request-card.cancelled {
+        border-left-color: #795548;
+    }
+
+.request-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.status-badge {
+    padding: 4px 16px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+    .status-badge.pending {
+        background: #fff3cd;
+        color: #856404;
+    }
+
+    .status-badge.accepted {
+        background: #d4edda;
+        color: #155724;
+    }
+
+    .status-badge.rejected {
+        background: #f8d7da;
+        color: #721c24;
+    }
+
+    .status-badge.expired {
+        background: #e9ecef;
+        color: #6c757d;
+    }
+
+    .status-badge.cancelled {
+        background: #f5e6d3;
+        color: #5d4037;
+    }
+
+.request-date {
+    color: #888;
+    font-size: 0.85rem;
+}
+
+.request-body {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+    .request-body .flight-info {
+        display: flex;
+        gap: 18px;
+        flex-wrap: wrap;
+        font-size: 1rem;
+    }
+
+    .request-body .flight-name {
+        font-weight: 700;
+        color: #333;
+        font-size: 1.05rem;
+    }
+
+    .request-body .flight-date,
+    .request-body .flight-time {
+        color: #666;
+        font-weight: 500;
+    }
+
+    .request-body .passenger-info,
+    .request-body .reason-info,
+    .request-body .seat-info,
+    .request-body .accepted-by-info,
+    .request-body .expires-info {
+        display: flex;
+        gap: 8px;
+        font-size: 0.95rem;
+        color: #555;
+    }
+
+    .request-body .label {
+        font-weight: 600;
+        color: #888;
+        min-width: 90px;
+    }
+
+    .request-body .value {
+        color: #333;
+    }
+
+        .request-body .value.highlight {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+.request-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+}
+
+.btn-small {
+    padding: 8px 18px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 600;
+    transition: all 0.3s;
+}
+
+    .btn-small:hover {
+        transform: scale(1.04);
+    }
+
+.btn-view {
+    background: #667eea;
+    color: white;
+}
+
+    .btn-view:hover {
+        background: #764ba2;
+    }
+
+.btn-success {
+    background: #4CAF50;
+    color: white;
+}
+
+    .btn-success:hover {
+        background: #2E7D32;
+    }
+
+.btn-cancel {
+    background: #e53935;
+    color: white;
+}
+
+    .btn-cancel:hover {
+        background: #c62828;
+    }
+
+/* ===== ПУСТОЙ СОСТОЯНИЕ ===== */
+.empty-state {
+    text-align: center;
+    padding: 50px 20px;
+    color: #888;
+}
+
+    .empty-state .icon {
+        font-size: 3.5rem;
+        display: block;
+        margin-bottom: 12px;
+    }
+
+    .empty-state p {
+        font-size: 1.1rem;
+    }
+
+/* ===== АДАПТИВНОСТЬ ===== */
+@media (max-width: 700px) {
+    .my-requests-header {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+        .my-requests-header .header-actions {
+            justify-content: center;
+        }
+
+    .my-requests-tabs {
+        justify-content: center;
+        gap: 5px;
+    }
+
+    .tab-btn {
+        font-size: 0.8rem;
+        padding: 8px 14px;
+    }
+
+    .request-body .flight-info {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .request-body .passenger-info,
+    .request-body .reason-info {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .request-actions {
+        justify-content: center;
+    }
+}
+
+@media (max-width: 500px) {
+    .my-requests-tabs {
+        gap: 4px;
+        padding: 8px 10px;
+    }
+
+    .tab-btn {
+        font-size: 0.7rem;
+        padding: 6px 10px;
+    }
+
+    .request-card {
+        padding: 14px 16px;
+    }
+
+    .request-body .flight-name {
+        font-size: 0.95rem;
+    }
+}
+/* ============================================
+   ПРИНЯТИЕ ЗАПРОСА (accept_request.php)
+   ============================================ */
+
+.accept-request-container {
+    max-width: 1100px;
+    margin: 0 auto;
+}
+
+.accept-request-header {
+    background: white;
+    padding: 20px 25px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 15px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+}
+
+    .accept-request-header .request-info {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 4px 15px;
+        margin-top: 10px;
+    }
+
+    .accept-request-header .info-row .label {
+        color: #888;
+        font-weight: 600;
+        font-size: 0.85rem;
+    }
+
+    .accept-request-header .info-row .value {
+        color: #333;
+        font-weight: 500;
+    }
+
+        .accept-request-header .info-row .value.highlight {
+            color: #667eea;
+            font-weight: 700;
+        }
+
+.accept-request-info {
+    background: #e3f2fd;
+    padding: 15px 20px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    border-left: 4px solid #2196F3;
+}
+
+    .accept-request-info .hint {
+        margin: 4px 0;
+        font-size: 0.9rem;
+        color: #1565C0;
+    }
+
+/* Легенда */
+.accept-legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin: 15px 0;
+    padding: 12px 20px;
+    background: white;
+    border-radius: 10px;
+}
+
+    .accept-legend .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 0.85rem;
+        color: #555;
+    }
+
+    .accept-legend .dot {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        border: 2px solid transparent;
+    }
+
+        .accept-legend .dot.free {
+            background: #4CAF50;
+            border-color: #2E7D32;
+        }
+
+        .accept-legend .dot.booked {
+            background: #e53935;
+            border-color: #b71c1c;
+        }
+
+        .accept-legend .dot.selected {
+            background: #FF9800;
+            border-color: #E65100;
+        }
+
+/* Схема самолета */
+.accept-plane-scheme {
+    background: #e8ecf1;
+    padding: 20px;
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+}
+
+.accept-plane-nose {
+    width: 60px;
+    height: 40px;
+    background: #d0d7e0;
+    clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+    margin-bottom: 10px;
+}
+
+.accept-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    justify-content: center;
+}
+
+.accept-row-label {
+    font-size: 0.7rem;
+    color: #888;
+    width: 24px;
+    text-align: right;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.accept-seat-group {
+    display: flex;
+    gap: 4px;
+    padding: 3px 6px;
+    background: rgba(255,255,255,0.2);
+    border-radius: 6px;
+}
+
+.accept-seat {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px 6px 3px 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    font-weight: 700;
+    color: white;
+    user-select: none;
+    border: 2px solid transparent;
+    transition: all 0.2s ease;
+    cursor: pointer;
+}
+
+    .accept-seat.free {
+        background: #4CAF50;
+        border-color: #2E7D32;
+    }
+
+        .accept-seat.free:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(76,175,80,0.4);
+            z-index: 10;
+        }
+
+    .accept-seat.booked {
+        background: #e53935;
+        border-color: #b71c1c;
+    }
+
+        .accept-seat.booked:hover {
+            transform: scale(1.1);
+            box-shadow: 0 4px 15px rgba(229,57,53,0.4);
+            z-index: 10;
+        }
+
+    .accept-seat.selected {
+        background: #FF9800 !important;
+        border-color: #E65100 !important;
+        transform: scale(1.1);
+        box-shadow: 0 0 0 3px rgba(255,152,0,0.3);
+    }
+
+    .accept-seat.disabled {
+        background: #e0e0e0;
+        color: #999;
+        cursor: not-allowed;
+    }
+
+.accept-aisle {
+    width: 25px;
+    min-width: 25px;
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #aaa;
+    font-size: 0.7rem;
+}
+
+.accept-plane-tail {
+    width: 80px;
+    height: 30px;
+    background: #d0d7e0;
+    clip-path: polygon(0% 0%, 100% 0%, 50% 100%);
+    margin-top: 10px;
+}
+
+/* Панель подтверждения */
+.accept-confirm-panel {
+    background: white;
+    padding: 15px 25px;
+    border-radius: 12px;
+    margin-top: 20px;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    border: 2px solid #667eea;
+}
+
+    .accept-confirm-panel .confirm-info {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+        font-size: 1rem;
+    }
+
+        .accept-confirm-panel .confirm-info strong {
+            color: #333;
+        }
+
+        .accept-confirm-panel .confirm-info .status-label {
+            font-weight: 600;
+        }
+
+    .accept-confirm-panel .confirm-actions {
+        display: flex;
+        gap: 10px;
+    }
+
+.accept-request-actions {
+    text-align: center;
+    padding: 20px 0;
+}
+
+/* ============================================
+   МОДАЛЬНОЕ ОКНО
+   ============================================ */
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.modal-content {
+    background: white;
+    border-radius: 16px;
+    max-width: 550px;
+    width: 95%;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+}
+
+.modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid #e0e0e0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+    .modal-header h3 {
+        color: #333;
+        margin: 0;
+    }
+
+.modal-close {
+    background: none;
+    border: none;
+    font-size: 1.5rem;
+    cursor: pointer;
+    color: #999;
+    transition: all 0.3s;
+}
+
+    .modal-close:hover {
+        color: #333;
+        transform: rotate(90deg);
+    }
+
+.modal-body {
+    padding: 20px 24px;
+}
+
+    .modal-body .form-group {
+        margin-bottom: 16px;
+    }
+
+        .modal-body .form-group label {
+            display: block;
+            font-weight: 600;
+            color: #555;
+            font-size: 0.9rem;
+            margin-bottom: 4px;
+        }
+
+        .modal-body .form-group .required {
+            color: #e53935;
+        }
+
+        .modal-body .form-group select,
+        .modal-body .form-group input,
+        .modal-body .form-group textarea {
+            width: 100%;
+            padding: 10px 14px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+            .modal-body .form-group select:focus,
+            .modal-body .form-group input:focus,
+            .modal-body .form-group textarea:focus {
+                border-color: #667eea;
+                outline: none;
+            }
+
+        .modal-body .form-group .hint {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 4px;
+        }
+
+            .modal-body .form-group .hint.error {
+                color: #e53935;
+            }
+
+.modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid #e0e0e0;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+    .modal-footer .btn {
+        padding: 10px 24px;
+        border: none;
+        border-radius: 8px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+    }
+
+        .modal-footer .btn:hover {
+            transform: scale(1.02);
+        }
+
+    .modal-footer .btn-primary {
+        background: linear-gradient(135deg, #667eea, #764ba2);
+        color: white;
+    }
+
+    .modal-footer .btn-secondary {
+        background: #e0e0e0;
+        color: #555;
+    }
+
+    .modal-footer .btn-primary:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+/* ============================================
+   УВЕДОМЛЕНИЯ В ШАПКЕ
+   ============================================ */
+
+.notification-container {
+    position: relative;
+    display: inline-block;
+    margin-right: 10px;
+}
+
+.notification-bell {
+    position: relative;
+    cursor: pointer;
+    padding: 6px 10px;
+    border-radius: 50%;
+    transition: all 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+    .notification-bell:hover {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    .notification-bell .bell-icon {
+        font-size: 1.3rem;
+        color: #b0c4e8;
+        transition: all 0.3s;
+    }
+
+    .notification-bell.has-notifications .bell-icon {
+        animation: bell-ring 0.5s ease 3;
+    }
+
+@keyframes bell-ring {
+    0%, 100% {
+        transform: rotate(0);
+    }
+
+    25% {
+        transform: rotate(-15deg);
+    }
+
+    75% {
+        transform: rotate(15deg);
+    }
+}
+
+.notification-bell .bell-count {
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    background: #e53935;
+    color: white;
+    font-size: 0.6rem;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 10px;
+    min-width: 18px;
+    text-align: center;
+    border: 2px solid #0a1628;
+}
+
+/* ===== ДАТА И ВРЕМЯ В УВЕДОМЛЕНИИ ===== */
+.notification-datetime {
+    font-size: 0.85rem;
+    color: #555;
+    margin-bottom: 3px;
+}
+
+    .notification-datetime span {
+        margin-right: 6px;
+    }
+
+.notification-bell .bell-dot {
+    position: absolute;
+    top: -2px;
+    right: -2px;
+    width: 10px;
+    height: 10px;
+    background: #e53935;
+    border-radius: 50%;
+    border: 2px solid #0a1628;
+    animation: dot-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes dot-pulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+
+    50% {
+        transform: scale(1.3);
+    }
+}
+
+/* ===== ВЫПАДАЮЩЕЕ МЕНЮ УВЕДОМЛЕНИЙ ===== */
+.notification-dropdown {
+    position: absolute;
+    top: 45px;
+    right: 0;
+    width: 420px;
+    max-width: 90vw;
+    background: white;
+    border-radius: 12px;
+    box-shadow: 0 8px 40px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+    max-height: 500px;
+    overflow: hidden;
+    display: none;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.notification-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e0e0e0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #f8f9ff;
+}
+
+    .notification-header span {
+        font-weight: 700;
+        color: #333;
+        font-size: 0.95rem;
+    }
+
+.mark-all-read {
+    background: none;
+    border: none;
+    color: #667eea;
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: color 0.3s;
+}
+
+    .mark-all-read:hover {
+        color: #764ba2;
+        text-decoration: underline;
+    }
+
+.notification-list {
+    max-height: 380px;
+    overflow-y: auto;
+    padding: 0;
+}
+
+    .notification-list::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .notification-list::-webkit-scrollbar-track {
+        background: #f0f0f0;
+    }
+
+    .notification-list::-webkit-scrollbar-thumb {
+        background: #ccc;
+        border-radius: 4px;
+    }
+
+.notification-loading {
+    padding: 30px;
+    text-align: center;
+    color: #888;
+}
+
+.notification-empty {
+    padding: 30px;
+    text-align: center;
+    color: #888;
+    font-size: 0.9rem;
+}
+
+.notification-item {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f0f0f0;
+    transition: background 0.2s;
+}
+
+    .notification-item:hover {
+        background: #f8f9ff;
+    }
+
+    .notification-item.unread {
+        background: #f0f4ff;
+        border-left: 3px solid #667eea;
+    }
+
+        .notification-item.unread:hover {
+            background: #e8ecf8;
+        }
+
+.notification-title {
+    font-weight: 600;
+    color: #333;
+    font-size: 0.9rem;
+    margin-bottom: 4px;
+}
+
+.notification-dept {
+    font-size: 0.8rem;
+    color: #667eea;
+    font-weight: 600;
+    margin-bottom: 3px;
+}
+
+.notification-flight {
+    font-size: 0.85rem;
+    color: #555;
+    margin-bottom: 3px;
+}
+
+    .notification-flight .flight-date,
+    .notification-flight .flight-time {
+        color: #888;
+        font-size: 0.75rem;
+        margin-left: 6px;
+    }
+
+.notification-occupant {
+    font-size: 0.85rem;
+    color: #333;
+    font-weight: 500;
+    margin-bottom: 2px;
+}
+
+.notification-reason {
+    font-size: 0.8rem;
+    color: #888;
+    font-style: italic;
+    margin-bottom: 4px;
+
+}
+
+.notification-message {
+    font-size: 0.85rem;
+    color: #555;
+    margin: 4px 0;
+    line-height: 1.4;
+}
+
+.notification-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    flex-wrap: wrap;
+}
+
+    .notification-actions .btn-accept {
+        padding: 4px 14px;
+        background: #4CAF50;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.8rem;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+
+        .notification-actions .btn-accept:hover {
+            background: #2E7D32;
+            transform: scale(1.03);
+        }
+
+    .notification-actions .btn-reject {
+        padding: 4px 14px;
+        background: #e53935;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.8rem;
+        font-weight: 600;
+        transition: all 0.3s;
+    }
+
+        .notification-actions .btn-reject:hover {
+            background: #c62828;
+            transform: scale(1.03);
+        }
+
+    .notification-actions .btn-view {
+        padding: 4px 14px;
+        background: #667eea;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.8rem;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.3s;
+    }
+
+        .notification-actions .btn-view:hover {
+            background: #764ba2;
+            transform: scale(1.03);
+        }
+
+    .notification-actions .status-badge {
+        padding: 4px 12px;
+        border-radius: 6px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+
+        .notification-actions .status-badge.rejected {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .notification-actions .status-badge.expired {
+            background: #e9ecef;
+            color: #6c757d;
+        }
+
+.notification-time {
+    font-size: 0.7rem;
+    color: #aaa;
+    margin-top: 6px;
+}
+
+.notification-new {
+    background: #e53935;
+    color: white;
+    font-size: 0.6rem;
+    padding: 1px 8px;
+    border-radius: 10px;
+    margin-left: 6px;
+}
+
+/* ===== АДАПТИВНОСТЬ УВЕДОМЛЕНИЙ ===== */
+@media (max-width: 500px) {
+    .notification-dropdown {
+        width: 95vw;
+        right: -50px;
+        max-height: 80vh;
+    }
+
+    .notification-list {
+        max-height: 50vh;
+    }
+}
+
+/* ===== АДАПТИВНОСТЬ ===== */
+@media (max-width: 700px) {
+    .my-requests-header {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    .my-requests-tabs {
+        justify-content: center;
+    }
+
+    .tab-btn {
+        font-size: 0.75rem;
+        padding: 6px 12px;
+    }
+
+    .request-body .flight-info {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .request-body .passenger-info,
+    .request-body .reason-info {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .request-actions {
+        justify-content: center;
+    }
+
+    .accept-seat {
+        width: 30px;
+        height: 30px;
+        font-size: 0.45rem;
+    }
+
+    .accept-aisle {
+        width: 15px;
+        min-width: 15px;
+        font-size: 0.5rem;
+    }
+
+    .accept-row-label {
+        font-size: 0.55rem;
+        width: 18px;
+    }
+
+    .accept-plane-scheme {
+        padding: 10px;
+    }
+
+    .accept-request-header {
+        flex-direction: column;
+    }
+
+    .accept-confirm-panel {
+        flex-direction: column;
+        text-align: center;
+    }
+
+        .accept-confirm-panel .confirm-info {
+            flex-direction: column;
+            gap: 5px;
+        }
+
+    .modal-content {
+        max-width: 98%;
+        margin: 10px;
+    }
+
+    .notification-dropdown {
+        width: 95vw;
+        right: -50px;
+        max-height: 80vh;
+    }
+
+    .notification-list {
+        max-height: 50vh;
+    }
+}
+
+@media (max-width: 500px) {
+    .accept-seat {
+        width: 24px;
+        height: 24px;
+        font-size: 0.4rem;
+    }
+
+    .accept-aisle {
+        width: 10px;
+        min-width: 10px;
+    }
+
+    .accept-row-label {
+        font-size: 0.5rem;
+        width: 14px;
+    }
+
+    .accept-seat-group {
+        padding: 2px 3px;
+        gap: 2px;
+    }
+}
