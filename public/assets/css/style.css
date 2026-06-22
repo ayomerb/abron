@@ -763,6 +763,42 @@ body {
         font-size: 0.9rem;
     }
 
+/* ===== СТАТУСЫ РЕЙСОВ ===== */
+.flight-status {
+    font-size: 0.65rem;
+    padding: 2px 10px;
+    border-radius: 10px;
+    font-weight: 600;
+    margin-left: 8px;
+    display: inline-block;
+}
+
+.status-active {
+    background: #d4edda;
+    color: #155724;
+}
+
+.status-locked {
+    background: #FFF000;
+    color: #856404;
+    animation: pulse-lock 1.5s ease-in-out infinite;
+}
+
+.status-completed {
+    background: #f8d7da;
+    color: #721c24;
+}
+
+@keyframes pulse-lock {
+    0%, 100% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.6;
+    }
+}
+
 .booking-dept-stats {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));

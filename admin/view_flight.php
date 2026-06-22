@@ -42,6 +42,14 @@ if (!$flight) {
     exit;
 }
 
+// ===== ПРОВЕРКА БЛОКИРОВКИ РЕЙСА =====
+$flightStatus = getFlightStatus($flight['date'], $flight['time']);
+$isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
+$isViewMode = isset($_GET['mode']) && $_GET['mode'] === 'view';
+
+// Если рейс заблокирован или режим просмотра - отключаем все действия
+$isReadOnly = ($isLocked || $isViewMode);
+
 // ===== МЕСТА С ФИО КТО ЗАНЯЛ =====
 $stmt = $pdo->prepare("
     SELECT s.*, 
@@ -64,7 +72,8 @@ $departments = getAllDepartments();
 $error = '';
 $success = '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_seats'])) {
+// ===== ОБРАБОТКА POST ТОЛЬКО ЕСЛИ НЕ READONLY =====
+if (!$isReadOnly && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_seats'])) {
     $selectedSeats = isset($_POST['selected_seats']) ? json_decode($_POST['selected_seats'], true) : [];
     $departmentId = isset($_POST['department_id']) ? (int) $_POST['department_id'] : 0;
 
@@ -120,7 +129,8 @@ $freeSeats = $totalSeats - $bookedSeats;
 
 $deptStats = getFlightDeptStats($flightId);
 
-function renderSeatAdmin($seatData)
+// ===== ФУНКЦИЯ ОТРИСОВКИ МЕСТА =====
+function renderSeatAdmin($seatData, $isReadOnly = false)
 {
     if (!$seatData) {
         return '<div class="view-seat disabled">?</div>';
@@ -140,7 +150,7 @@ function renderSeatAdmin($seatData)
     $classes = ['view-seat'];
     $label = $seatNumber;
     $title = "Место $seatNumber";
-    $canSelect = ($status === 'free');
+    $canSelect = false;
 
     if ($status === 'booked') {
         $classes[] = 'booked';
@@ -152,13 +162,18 @@ function renderSeatAdmin($seatData)
     } elseif ($isCommon) {
         $classes[] = 'free-common';
         $title .= " (Общий отдел)";
-        $canSelect = true;
+        if (!$isReadOnly)
+            $canSelect = true;
     } elseif ($isNull) {
         $classes[] = 'free-null';
         $title .= " (Без отдела)";
+        if (!$isReadOnly)
+            $canSelect = true;
     } else {
         $classes[] = 'free';
         $title .= " ($deptName)";
+        if (!$isReadOnly)
+            $canSelect = true;
     }
 
     $html = '<div class="' . implode(' ', $classes) . '"';
@@ -178,6 +193,8 @@ function renderSeatAdmin($seatData)
 
     if ($canSelect) {
         $html .= ' onclick="viewToggleSeat(' . $seatId . ', ' . $seatNumber . ')"';
+    } else {
+        $html .= ' style="cursor:default;"';
     }
     $html .= '>';
     $html .= '<span class="seat-number">' . $label . '</span>';
@@ -190,7 +207,15 @@ function renderSeatAdmin($seatData)
 <div class="container view-container">
     <div class="view-flight-header">
         <div>
-            <div class="flight-title">✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?></div>
+            <div class="flight-title">
+                ✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?>
+                <span class="flight-status <?= $flightStatus['class'] ?>">
+                    <?= $flightStatus['label'] ?>
+                </span>
+                <?php if ($isReadOnly): ?>
+                    <span class="flight-status status-locked">Только просмотр</span>
+                <?php endif; ?>
+            </div>
             <div class="flight-meta">
                 <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
                 <span>🕐 <?= htmlspecialchars($flight['time'] ?? '12:00') ?></span>
@@ -209,6 +234,12 @@ function renderSeatAdmin($seatData)
     <?php endif; ?>
     <?php if ($success): ?>
         <div class="view-message success"><?= htmlspecialchars($success) ?></div>
+    <?php endif; ?>
+    
+    <?php if ($isLocked): ?>
+        <div class="view-message warning" style="background:#fff3cd; color:#856404; border:1px solid #ffc107; padding:12px 20px; border-radius:8px; margin-bottom:15px;">
+            🔒 Рейс заблокирован для редактирования. До вылета осталось менее 2 часов.
+        </div>
     <?php endif; ?>
     
     <div class="view-stats-grid">
@@ -243,6 +274,7 @@ function renderSeatAdmin($seatData)
         <?php endforeach; ?>
     </div>
     
+    <?php if (!$isReadOnly): ?>
     <div class="view-assign-panel">
         <span class="info">🪑 Выбрано мест: <strong id="selectedCount">0</strong></span>
         <span style="color:#888; font-size:0.85rem;">(кликайте по зелёным местам)</span>
@@ -257,6 +289,7 @@ function renderSeatAdmin($seatData)
             <button type="submit" name="assign_seats" class="btn" id="assignBtn" disabled>📌 Назначить</button>
         </form>
     </div>
+    <?php endif; ?>
     
     <div class="view-legend">
         <span class="view-legend-item"><span class="dot free"></span> Свободно</span>
@@ -283,7 +316,7 @@ function renderSeatAdmin($seatData)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeatsCount) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeatAdmin($seatData);
+                    echo renderSeatAdmin($seatData, $isReadOnly);
                 }
             }
             echo '</div>';
@@ -293,7 +326,7 @@ function renderSeatAdmin($seatData)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeatsCount) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeatAdmin($seatData);
+                    echo renderSeatAdmin($seatData, $isReadOnly);
                 }
             }
             echo '</div>';

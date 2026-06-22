@@ -1,4 +1,10 @@
 <?php
+// ============================================
+// АВТОМАТИЧЕСКАЯ ЗАГРУЗКА КЛАССОВ
+// ============================================
+
+require_once __DIR__ . '/Core/Database.php';
+
 spl_autoload_register(function ($className) {
     $prefix = 'App\\';
     $baseDir = __DIR__ . '/';

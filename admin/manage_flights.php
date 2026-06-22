@@ -99,26 +99,38 @@ $flights = $stmt->fetchAll(PDO::FETCH_ASSOC);
     </div>
     
     <?php if ($flights): ?>
-        <?php foreach ($flights as $flight): ?>
-            <div class="manage-flight-card">
-                <div class="info">
-                    <div class="flight-name">✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?></div>
-                    <div class="flight-meta">
-                        <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
-                        <span>🕐 <?= htmlspecialchars($flight['time'] ?? '12:00') ?></span>
-                        <span>👤 <?= htmlspecialchars($flight['creator_name'] ?? 'Неизвестно') ?>
-                            <?php if (!empty($flight['creator_dept'])): ?>
-                                (<?= htmlspecialchars($flight['creator_dept']) ?>)
-                            <?php endif; ?>
-                        </span>
-                    </div>
-                </div>
-                <div class="actions">
-                    <a href="view_flight.php?id=<?= $flight['id'] ?>" class="btn-small btn-view">Управлять</a>
-                    <button class="btn-small btn-delete" onclick="manageDeleteFlight(<?= $flight['id'] ?>)">Удалить</button>
-                </div>
+<?php foreach ($flights as $flight):
+            $flightStatus = getFlightStatus($flight['date'], $flight['time']);
+            $isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
+            ?>
+    <div class="manage-flight-card">
+        <div class="info">
+            <div class="flight-name">
+                ✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?>
+                <span class="flight-status <?= $flightStatus['class'] ?>">
+                    <?= $flightStatus['label'] ?>
+                </span>
             </div>
-        <?php endforeach; ?>
+            <div class="flight-meta">
+                <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
+                <span>🕐 <?= htmlspecialchars($flight['time'] ?? '12:00') ?></span>
+                <span>👤 <?= htmlspecialchars($flight['creator_name'] ?? 'Неизвестно') ?>
+                    <?php if (!empty($flight['creator_dept'])): ?>
+                        (<?= htmlspecialchars($flight['creator_dept']) ?>)
+                    <?php endif; ?>
+                </span>
+            </div>
+        </div>
+        <div class="actions">
+            <?php if ($isLocked): ?>
+                <a href="view_flight.php?id=<?= $flight['id'] ?>&mode=view" class="btn-small btn-view">Просмотр</a>
+            <?php else: ?>
+                <a href="view_flight.php?id=<?= $flight['id'] ?>" class="btn-small btn-view">Управлять</a>
+                <button class="btn-small btn-delete" onclick="manageDeleteFlight(<?= $flight['id'] ?>)">Удалить</button>
+            <?php endif; ?>
+        </div>
+    </div>
+<?php endforeach; ?>
     <?php else: ?>
         <div class="manage-empty">
             <span class="icon">📭</span>

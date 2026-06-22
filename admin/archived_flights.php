@@ -54,18 +54,18 @@ if ($dateFrom && $dateTo) {
     $countParams[] = $dateTo;
 }
 
-// ===== ФИЛЬТР ПО ОТДЕЛУ РУКОВОДИТЕЛЯ (по столбцу department_id) =====
+// ===== ФИЛЬТР ПО СОЗДАТЕЛЮ (руководитель видит свои рейсы) =====
 if ($userDeptId) {
-    $countSql .= " AND af.department_id = ?";
+    $countSql .= " AND u.department_id = ?";
     $countParams[] = $userDeptId;
 }
 
 $stmtCount = $pdo->prepare($countSql);
 $stmtCount->execute($countParams);
-$totalRecords = $stmtCount->fetch()['total'];
+$totalRecords = $stmtCount->fetch()['total'] ?? 0;
 $totalPages = ceil($totalRecords / $perPage);
 
-// ===== ОСНОВНОЙ ЗАПРОС =====
+// ===== ОСНОВНОЙ ЗАПРОС (MySQL) =====
 $sql = "
     SELECT af.*, 
            u.full_name as creator_name,
@@ -93,21 +93,20 @@ if ($dateFrom && $dateTo) {
     $params[] = $dateTo;
 }
 
-// ===== ФИЛЬТР ПО ОТДЕЛУ РУКОВОДИТЕЛЯ (по столбцу department_id) =====
+// ===== ФИЛЬТР ПО СОЗДАТЕЛЮ =====
 if ($userDeptId) {
-    $sql .= " AND af.department_id = ?";
+    $sql .= " AND u.department_id = ?";
     $params[] = $userDeptId;
 }
 
-$sql .= " ORDER BY af.date DESC, af.time DESC LIMIT ? OFFSET ?";
-$params[] = $perPage;
-$params[] = $offset;
+// ===== MySQL: LIMIT и OFFSET =====
+$sql .= " ORDER BY af.date DESC, af.time DESC LIMIT " . (int) $perPage . " OFFSET " . (int) $offset;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $archivedFlights = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-// ===== КОЛИЧЕСТВО АКТИВНЫХ РЕЙСОВ (С ФИЛЬТРОМ ПО ОТДЕЛУ) =====
+// ===== КОЛИЧЕСТВО АКТИВНЫХ РЕЙСОВ =====
 $activeCountSql = "SELECT COUNT(*) FROM flights f WHERE 1=1";
 $activeParams = [];
 
@@ -186,8 +185,10 @@ function buildPaginationUrl($page)
         </div>
     </div>
     
-    <?php if ($archivedFlights): ?>
-        <?php foreach ($archivedFlights as $flight): ?>
+    <?php if (!empty($archivedFlights) && is_array($archivedFlights)): ?>
+        <?php foreach ($archivedFlights as $flight):
+            $flightStatus = getFlightStatus($flight['date'], $flight['time']);
+            ?>
             <div class="archive-flight-card">
                 <div class="info">
                     <div class="flight-name">
@@ -198,8 +199,8 @@ function buildPaginationUrl($page)
                             echo htmlspecialchars($flight['name'] ?? 'Рейс');
                         }
                         ?>
-                        <span class="flight-status <?= $flight['status'] ?? 'active' ?>">
-                            <?= ($flight['status'] ?? 'active') === 'active' ? 'Активен' : 'Завершён' ?>
+                        <span class="flight-status <?= $flightStatus['class'] ?>">
+                            <?= $flightStatus['label'] ?>
                         </span>
                     </div>
                     <div class="flight-meta">

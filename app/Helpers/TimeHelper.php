@@ -3,37 +3,26 @@
 // НАСТРОЙКИ ВРЕМЕНИ
 // ============================================
 
-// Часовой пояс (смещение от UTC в часах)
-define('TIMEZONE_OFFSET', 5); // UTC+5 (Екатеринбург)
+// Принудительно устанавливаем UTC+5 (Екатеринбург)
+date_default_timezone_set('Asia/Yekaterinburg');
 
-/**
- * Получить текущее время с учетом часового пояса
- */
 function getLocalTime($format = 'Y-m-d H:i:s')
 {
-    return date($format, time() + (TIMEZONE_OFFSET * 3600));
+    return date($format);
 }
 
-/**
- * Получить текущую дату
- */
 function getLocalDate()
 {
-    return getLocalTime('Y-m-d');
+    return date('Y-m-d');
 }
 
-/**
- * Получить текущее время (H:i)
- */
 function getLocalTimeOnly()
 {
-    return getLocalTime('H:i');
+    return date('H:i');
 }
 
-/**
- * Получить время с вычетом минут
- */
 function getLocalTimeThreshold($minutes = 10)
 {
-    return date('H:i', time() + (TIMEZONE_OFFSET * 3600) - ($minutes * 60));
+    return date('H:i', time() - ($minutes * 60));
 }
+?>

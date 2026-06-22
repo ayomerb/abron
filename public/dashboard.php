@@ -55,7 +55,6 @@ if ($isAdmin) {
         $stmt->execute([$userDeptId]);
         $upcomingFlights = $stmt->fetchAll(PDO::FETCH_ASSOC);
     } else {
-        // Если у админа нет отдела — показываем всё
         $upcomingFlights = getUpcomingFlights(3);
     }
 }
@@ -160,10 +159,18 @@ else {
             
             <?php if ($upcomingFlights): ?>
                 <div class="dash-flights-grid">
-                    <?php foreach ($upcomingFlights as $flight): ?>
+                    <?php foreach ($upcomingFlights as $flight):
+                        $flightStatus = getFlightStatus($flight['date'], $flight['time']);
+                        $isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
+                        ?>
                         <div class="dash-flight-card">
                             <div>
-                                <div class="dash-flight-name">✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?></div>
+                                <div class="dash-flight-name">
+                                    ✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?>
+                                    <span class="flight-status <?= $flightStatus['class'] ?>">
+                                        <?= $flightStatus['label'] ?>
+                                    </span>
+                                </div>
                                 <div class="dash-flight-meta">
                                     <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
                                     <span>🕐 <?= htmlspecialchars($flight['time'] ?? '12:00') ?></span>
@@ -180,7 +187,11 @@ else {
                                     <span class="stat">Общие: <span class="num common"><?= $flight['common_free'] ?? 0 ?></span></span>
                                 </div>
                             </div>
-                            <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>" class="btn-select">Управлять</a>
+                            <?php if ($isLocked): ?>
+                                <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>&mode=view" class="btn-select";">Просмотр</a>
+                            <?php else: ?>
+                                <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>" class="btn-select">Управлять</a>
+                            <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
                 </div>
@@ -246,11 +257,16 @@ else {
                             $isUpcoming = in_array($flight['id'], $upcomingIds);
                             $totalFree = ($flight['dept_free'] ?? 0) + ($flight['common_free'] ?? 0);
                             $totalSeats = $flight['dept_seats'] ?? 0;
+                            $flightStatus = getFlightStatus($flight['date'], $flight['time']);
+                            $isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
                             ?>
                             <div class="dash-flight-row <?= $isUpcoming ? 'upcoming' : '' ?>">
                                 <div class="dash-flight-info">
                                     <div class="dash-flight-name">
                                         ✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?>
+                                        <span class="flight-status <?= $flightStatus['class'] ?>">
+                                            <?= $flightStatus['label'] ?>
+                                        </span>
                                         <?php if ($isUpcoming): ?>
                                             <span class="badge-upcoming">Ближайший</span>
                                         <?php endif; ?>
@@ -271,7 +287,11 @@ else {
                                         <span class="stat">Занято: <span class="num booked"><?= $totalSeats - $totalFree ?></span></span>
                                     </div>
                                 </div>
-                                <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>" class="btn-select">Выбрать места</a>
+                                <?php if ($isLocked): ?>
+                                    <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>&mode=view" class="btn-select";">Просмотр</a>
+                                <?php else: ?>
+                                    <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>" class="btn-select">Выбрать места</a>
+                                <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </div>

@@ -23,14 +23,18 @@ if (!isLoggedIn()) {
     exit;
 }
 
-$userDeptId = $_SESSION['user_department_id'] ?? null;
+// ===== ПРИВОДИМ ID К INT =====
+$userDeptId = (int) ($_SESSION['user_department_id'] ?? 0);
+$userId = (int) $_SESSION['user_id'];
 $userDeptName = $_SESSION['user_department_name'] ?? null;
 $userFullName = $_SESSION['user_full_name'] ?? $_SESSION['user_login'] ?? 'Пользователь';
-$flightId = isset($_GET['flight_id']) ? (int) $_GET['flight_id'] : null;
+$flightId = isset($_GET['flight_id']) ? (int) $_GET['flight_id'] : 0;
 $error = '';
 $success = '';
 
-// ===== ОБРАБОТКА POST =====
+// ============================================
+// ОБРАБОТКА POST
+// ============================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $flightId) {
     $pdo = getDB();
 
@@ -71,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $flightId) {
                             WHERE id = ? AND status = 'free'
                         ");
                         $stmt->execute([
-                            $_SESSION['user_id'],          // ← ID пользователя (для связи)
+                            $userId,
                             $userDeptId,
                             $occupantName,
                             $occupantEmployeeId,
@@ -157,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $flightId) {
                     SET occupant_name = ?, occupant_employee_id = ? 
                     WHERE id = ? AND booked_by = ? AND status = 'booked'
                 ");
-                $stmt->execute([$occupantName, $occupantEmployeeId, $seatId, $_SESSION['user_id']]);
+                $stmt->execute([$occupantName, $occupantEmployeeId, $seatId, $userId]);
 
                 if ($stmt->rowCount() > 0) {
                     saveFlightToArchive($flightId);
@@ -185,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $flightId) {
                     occupant_employee_id = NULL 
                 WHERE id = ? AND booked_by = ? AND status = 'booked'
             ");
-            $stmt->execute([$seatId, $_SESSION['user_id']]);
+            $stmt->execute([$seatId, $userId]);
 
             if ($stmt->rowCount() > 0) {
                 saveFlightToArchive($flightId);
@@ -211,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $flightId) {
                     occupant_employee_id = NULL 
                 WHERE flight_id = ? AND booked_by = ? AND status = 'booked'
             ");
-            $stmt->execute([$flightId, $_SESSION['user_id']]);
+            $stmt->execute([$flightId, $userId]);
 
             if ($stmt->rowCount() > 0) {
                 saveFlightToArchive($flightId);
@@ -228,18 +232,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $flightId) {
 
 // ===== ВЫБОР РЕЙСА =====
 if (!$flightId) {
-    $flights = getFlights();
+    // Для пользователя показываем только рейсы его отдела
+    $pdo = getDB();
+    $currentDate = getLocalDate();
+    $timeThreshold = getLocalTimeThreshold(10);
+
+    $stmt = $pdo->prepare("
+        SELECT DISTINCT f.*, u.full_name as creator_name
+        FROM flights f
+        JOIN flight_departments fd ON fd.flight_id = f.id
+        JOIN users u ON f.created_by = u.id
+        WHERE fd.department_id = ?
+          AND (f.date > ? OR (f.date = ? AND f.time > ?))
+        ORDER BY f.date ASC, f.time ASC
+    ");
+    $stmt->execute([$userDeptId, $currentDate, $currentDate, $timeThreshold]);
+    $flights = $stmt->fetchAll(PDO::FETCH_ASSOC);
     ?>
     <div class="booking-flight-select">
         <h2>✈️ Выберите рейс</h2>
-        <div class="booking-flight-list">
-            <?php foreach ($flights as $flight): ?>
-                <div class="booking-flight-item">
-                    <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
-                    <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>" class="btn">Выбрать места</a>
-                </div>
-            <?php endforeach; ?>
-        </div>
+        <?php if (empty($flights)): ?>
+            <p style="color:#888; text-align:center; padding:40px 0;">Нет доступных рейсов для вашего отдела</p>
+        <?php else: ?>
+            <div class="booking-flight-list">
+                <?php foreach ($flights as $flight):
+                    $flightStatus = getFlightStatus($flight['date'], $flight['time']);
+                    $isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
+                    ?>
+                    <div class="booking-flight-item">
+                        <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
+                        <span>✈️ <?= htmlspecialchars($flight['name']) ?></span>
+                        <span class="flight-status <?= $flightStatus['class'] ?>">
+                            <?= $flightStatus['label'] ?>
+                        </span>
+                        <?php if ($isLocked): ?>
+                            <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>&mode=view" class="btn" style="background:#888;">👁️ Просмотр</a>
+                        <?php else: ?>
+                            <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>" class="btn">Выбрать места</a>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
     </div>
     <?php
     require_once __DIR__ . '/../views/layouts/footer.php';
@@ -249,6 +283,36 @@ if (!$flightId) {
 $flight = getFlight($flightId);
 if (!$flight) {
     header('Location: /public/booking.php');
+    exit;
+}
+
+// ===== ПРОВЕРКА БЛОКИРОВКИ РЕЙСА =====
+$flightStatus = getFlightStatus($flight['date'], $flight['time']);
+$isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
+$isViewMode = isset($_GET['mode']) && $_GET['mode'] === 'view';
+$canBook = !$isLocked && !$isViewMode;
+
+if ($isLocked || $isViewMode) {
+    ?>
+    <div class="container">
+        <div class="booking-card" style="max-width:500px; margin:40px auto; background:white; padding:40px; border-radius:16px; text-align:center; box-shadow:0 4px 20px rgba(0,0,0,0.08);">
+            <div class="icon" style="font-size:3rem; display:block; margin-bottom:15px;">🔒</div>
+            <h2 style="color:#333; margin-bottom:10px;">Рейс заблокирован</h2>
+            <p style="color:#888; margin-bottom:20px;">
+                <?php if ($isLocked): ?>
+                    До вылета осталось менее 2 часов. Изменения невозможны.
+                <?php else: ?>
+                    Режим просмотра. Изменения невозможны.
+                <?php endif; ?>
+            </p>
+            <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+                <a href="/public/dashboard.php" class="btn" style="background:#667eea; color:white; padding:10px 30px; border-radius:8px; text-decoration:none;">Вернуться в кабинет</a>
+                <a href="/public/booking.php" class="btn" style="background:#888; color:white; padding:10px 30px; border-radius:8px; text-decoration:none;">← К списку рейсов</a>
+            </div>
+        </div>
+    </div>
+    <?php
+    require_once __DIR__ . '/../views/layouts/footer.php';
     exit;
 }
 
@@ -267,11 +331,13 @@ if (!$userDeptId) {
     exit;
 }
 
-// ===== ПОЛУЧАЕМ ДАННЫЕ =====
+// ============================================
+// ПОЛУЧАЕМ ДАННЫЕ
+// ============================================
 try {
     $pdo = getDB();
 
-    // ===== ВСЕ МЕСТА С ФИО ВЛАДЕЛЬЦА (booked_by_name) =====
+    // ===== ВСЕ МЕСТА С ФИО ВЛАДЕЛЬЦА =====
     $stmt = $pdo->prepare("
         SELECT s.*, 
                COALESCE(d.name, 'Общий') as dept_name, 
@@ -286,8 +352,10 @@ try {
     $stmt->execute([$flightId]);
     $allSeats = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
-    $userBooked = getUserBookedSeats($_SESSION['user_id'], $flightId);
+    // ===== МЕСТА ПОЛЬЗОВАТЕЛЯ =====
+    $userBooked = getUserBookedSeats($userId, $flightId);
 
+    // ===== СТАТИСТИКА ПО ОТДЕЛАМ =====
     $stmt = $pdo->prepare("
         SELECT 
             COALESCE(d.id, 0) as id,
@@ -304,19 +372,21 @@ try {
     $stmt->execute([$flightId]);
     $deptStats = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+    // ===== СВОБОДНЫЕ МЕСТА В ОТДЕЛЕ ПОЛЬЗОВАТЕЛЯ =====
     $stmt = $pdo->prepare("
         SELECT COUNT(*) as count FROM seats 
         WHERE flight_id = ? AND department_id = ? AND status = 'free'
     ");
     $stmt->execute([$flightId, $userDeptId]);
-    $myFreeSeats = $stmt->fetch()['count'] ?? 0;
+    $myFreeSeats = (int) ($stmt->fetch()['count'] ?? 0);
 
+    // ===== СВОБОДНЫЕ МЕСТА В ОБЩЕМ ОТДЕЛЕ =====
     $stmt = $pdo->prepare("
         SELECT COUNT(*) as count FROM seats 
         WHERE flight_id = ? AND department_id = 999 AND status = 'free'
     ");
     $stmt->execute([$flightId]);
-    $commonFreeSeats = $stmt->fetch()['count'] ?? 0;
+    $commonFreeSeats = (int) ($stmt->fetch()['count'] ?? 0);
 
 } catch (PDOException $e) {
     die("Ошибка базы данных: " . $e->getMessage());
@@ -337,12 +407,18 @@ if (isset($_GET['success'])) {
         $success = '✅ Все ваши места отменены!';
 }
 
-// ===== ФУНКЦИЯ ОТРИСОВКИ МЕСТА =====
-function renderSeat($seatData, $userId, $userDeptId)
+// ============================================
+// ФУНКЦИЯ ОТРИСОВКИ МЕСТА
+// ============================================
+function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
 {
     if (!$seatData) {
         return '<div class="booking-seat disabled">?</div>';
     }
+
+    // ===== ПРИВОДИМ ВСЕ К INT =====
+    $userDeptId = (int) $userDeptId;
+    $userId = (int) $userId;
 
     $seatId = (int) ($seatData['id'] ?? 0);
     $seatNumber = (int) ($seatData['seat_number'] ?? 0);
@@ -354,10 +430,11 @@ function renderSeat($seatData, $userId, $userDeptId)
     $occupantName = htmlspecialchars($seatData['occupant_name'] ?? '');
     $occupantEmployeeId = htmlspecialchars($seatData['occupant_employee_id'] ?? '');
 
+    // ===== ОПРЕДЕЛЯЕМ СТАТУС МЕСТА =====
     $isUserDept = ($deptId === $userDeptId);
     $isCommonDept = ($deptId === 999);
     $isBookedByMe = ($status === 'booked' && $bookedBy === $userId);
-    $isFreeInMyDept = ($status === 'free' && $isUserDept);
+    $isFreeInMyDept = ($status === 'free' && $isUserDept && $userDeptId > 0);
     $isFreeCommon = ($status === 'free' && $isCommonDept);
 
     $classes = ['booking-seat'];
@@ -365,6 +442,7 @@ function renderSeat($seatData, $userId, $userDeptId)
     $title = "Место $seatNumber - $deptName";
     $canSelect = false;
 
+    // ===== ВЫБИРАЕМ КЛАСС =====
     if ($isBookedByMe) {
         $classes[] = 'booked-by-me';
         $title .= ' - Ваше место';
@@ -374,11 +452,13 @@ function renderSeat($seatData, $userId, $userDeptId)
     } elseif ($isFreeInMyDept) {
         $classes[] = 'free-my';
         $title .= ' - Свободно (ваш отдел)';
-        $canSelect = true;
+        if ($canBook)
+            $canSelect = true;
     } elseif ($isFreeCommon) {
         $classes[] = 'free-common';
         $title .= ' - Свободно (общий отдел)';
-        $canSelect = true;
+        if ($canBook)
+            $canSelect = true;
     } elseif ($status === 'free' && !$isUserDept && !$isCommonDept) {
         $classes[] = 'free-other';
         $title .= ' - Свободно (другой отдел)';
@@ -387,6 +467,7 @@ function renderSeat($seatData, $userId, $userDeptId)
         $title .= ' - Недоступно';
     }
 
+    // ===== ФОРМИРУЕМ HTML =====
     $html = '<div class="' . implode(' ', $classes) . '"';
     $html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
@@ -410,7 +491,10 @@ function renderSeat($seatData, $userId, $userDeptId)
 
     if ($canSelect) {
         $html .= ' onclick="bookingToggleSeat(' . $seatId . ', ' . $seatNumber . ')"';
+    } else {
+        $html .= ' style="cursor:default;"';
     }
+
     $html .= '>';
     $html .= '<span class="seat-number">' . $label . '</span>';
     $html .= '</div>';
@@ -422,7 +506,12 @@ function renderSeat($seatData, $userId, $userDeptId)
 <div class="booking-container">
     <div class="booking-flight-header">
         <div>
-            <div class="date">✈️ Рейс на <?= date('d.m.Y', strtotime($flight['date'])) ?></div>
+            <div class="date">
+                ✈️ Рейс на <?= date('d.m.Y', strtotime($flight['date'])) ?>
+                <span class="flight-status <?= $flightStatus['class'] ?>">
+                    <?= $flightStatus['label'] ?>
+                </span>
+            </div>
             <div class="dept-info">Ваш отдел: <strong><?= htmlspecialchars($userDeptName ?: 'Не назначен') ?></strong></div>
             <div>
                 <span class="free-info">Свободно в вашем отделе: <?= $myFreeSeats ?></span>
@@ -441,16 +530,16 @@ function renderSeat($seatData, $userId, $userDeptId)
     
     <div class="booking-dept-stats">
         <?php foreach ($deptStats as $dept): ?>
-            <?php $isUserDept = ($dept['id'] == $userDeptId); ?>
-            <?php $isCommon = ($dept['id'] == 999); ?>
+            <?php $isUserDept = ((int) $dept['id'] === $userDeptId); ?>
+            <?php $isCommon = ((int) $dept['id'] === 999); ?>
             <div class="booking-stat-card <?= $isUserDept ? 'user-dept' : '' ?> <?= $isCommon ? 'common-dept' : '' ?>" 
-                 data-dept-id="<?= $dept['id'] ?>"
-                 onclick="bookingHighlightDept(<?= $dept['id'] ?>, this)">
+                 data-dept-id="<?= (int) $dept['id'] ?>"
+                 onclick="bookingHighlightDept(<?= (int) $dept['id'] ?>, this)">
                 <div class="dept-name"><?= htmlspecialchars($dept['name']) ?></div>
                 <div class="dept-counts">
-                    <span class="free">Свободно <?= $dept['free'] ?></span>
-                    <span class="booked">Занято <?= $dept['booked'] ?></span>
-                    <span class="total">Всего <?= $dept['total'] ?></span>
+                    <span class="free">Свободно <?= (int) $dept['free'] ?></span>
+                    <span class="booked">Занято <?= (int) $dept['booked'] ?></span>
+                    <span class="total">Всего <?= (int) $dept['total'] ?></span>
                 </div>
             </div>
         <?php endforeach; ?>
@@ -483,7 +572,7 @@ function renderSeat($seatData, $userId, $userDeptId)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeats) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeat($seatData, $_SESSION['user_id'], $userDeptId);
+                    echo renderSeat($seatData, $userId, $userDeptId, $canBook);
                 }
             }
             echo '</div>';
@@ -493,7 +582,7 @@ function renderSeat($seatData, $userId, $userDeptId)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeats) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeat($seatData, $_SESSION['user_id'], $userDeptId);
+                    echo renderSeat($seatData, $userId, $userDeptId, $canBook);
                 }
             }
             echo '</div>';

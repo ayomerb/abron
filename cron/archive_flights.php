@@ -1,13 +1,9 @@
+// cron/archive_flights.php - полностью исправленный файл
 <?php
 // ============================================
 // АРХИВАЦИЯ РЕЙСОВ
-// 1. Сохраняет рейс в архив (archived_flights)
-// 2. Удаляет рейс из активных (flights)
-// 3. Удаляет места (seats)
-// 4. Удаляет связи рейсов с отделами (flight_departments)
 // ============================================
 
-// ===== ПОДКЛЮЧАЕМ ЯДРО =====
 require_once __DIR__ . '/../app/autoload.php';
 require_once __DIR__ . '/../app/Helpers/functions.php';
 require_once __DIR__ . '/../config/config.php';
@@ -52,11 +48,12 @@ function archiveExpiredFlights()
             $stmtDepts->execute([$flight['id']]);
             $departments = $stmtDepts->fetchAll(PDO::FETCH_ASSOC);
 
+            // ===== ИСПРАВЛЕНО: datetime('now') → NOW() =====
             $stmtArchive = $pdo->prepare("
                 INSERT INTO archived_flights (
                     original_id, name, date, time, created_by, created_at, archived_at,
                     seats_data, departments_data
-                ) VALUES (?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?)
             ");
 
             $stmtArchive->execute([

@@ -44,18 +44,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 // ===== СОЗДАЁМ РЕЙС С ОТДЕЛОМ РУКОВОДИТЕЛЯ =====
                 $flightId = createFlight($name, $date, $time, $_SESSION['user_id'], $userDeptId);
-
-                // ===== АВТОМАТИЧЕСКИ ДОБАВЛЯЕМ ОТДЕЛ РУКОВОДИТЕЛЯ В FLIGHT_DEPARTMENTS =====
-                if ($userDeptId && $flightId) {
-                    // Проверяем, есть ли уже такой отдел в flight_departments
-                    $pdo = getDB();
-                    $stmt = $pdo->prepare("SELECT id FROM flight_departments WHERE flight_id = ? AND department_id = ?");
-                    $stmt->execute([$flightId, $userDeptId]);
-                    if (!$stmt->fetch()) {
-                        addDepartmentToFlight($flightId, $userDeptId, 0);
-                    }
-                }
-
                 $success = 'Рейс "' . htmlspecialchars($name) . '" создан! Теперь добавьте отделы.';
             } catch (PDOException $e) {
                 $error = 'Ошибка: ' . $e->getMessage();
@@ -119,6 +107,7 @@ if ($flightId) {
         $flightDate = $flight['date'] ?? '';
         $flightTime = $flight['time'] ?? '12:00';
     }
+    // ===== ПОЛУЧАЕМ ВСЕ ОТДЕЛЫ (КРОМЕ ОТДЕЛА РУКОВОДИТЕЛЯ) =====
     $flightDepartments = getFlightDepartments($flightId);
     foreach ($flightDepartments as $fd) {
         $totalSeats += $fd['total_seats'];
@@ -150,7 +139,7 @@ if ($flightId) {
                 <div style="font-size:0.85rem; color:#888; margin-top:-5px; margin-bottom:10px;">
                     📌 Укажите маршрут, дату и время вылета
                 </div>
-                <button type="submit" name="create_flight" class="btn">✈️ Создать рейс</button>
+                <button type="submit" name="create_flight" class="btn">Создать рейс</button>
             </form>
         </div>
     <?php endif; ?>
@@ -163,15 +152,15 @@ if ($flightId) {
                 <div class="row">
                     <div>
                         <div class="label">Название рейса</div>
-                        <div class="value">✈️ <?= htmlspecialchars($flightName) ?></div>
+                        <div class="value"><?= htmlspecialchars($flightName) ?></div>
                     </div>
                     <div>
                         <div class="label">Дата</div>
-                        <div class="value">📅 <?= date('d.m.Y', strtotime($flightDate)) ?></div>
+                        <div class="value"><?= date('d.m.Y', strtotime($flightDate)) ?></div>
                     </div>
                     <div>
                         <div class="label">Время</div>
-                        <div class="value">🕐 <?= htmlspecialchars($flightTime) ?></div>
+                        <div class="value"><?= htmlspecialchars($flightTime) ?></div>
                     </div>
                 </div>
             </div>
@@ -189,6 +178,8 @@ if ($flightId) {
                     <select name="department_id" required>
                         <option value="">— Выберите отдел —</option>
                         <?php foreach ($allDepartments as $dept): ?>
+                            <?php if ($dept['id'] == $userDeptId)
+                                continue; // ← СКРЫВАЕМ ОТДЕЛ РУКОВОДИТЕЛЯ ?>
                             <option value="<?= $dept['id'] ?>"><?= htmlspecialchars($dept['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
@@ -201,6 +192,8 @@ if ($flightId) {
                 <div class="create-dept-list">
                     <h4 style="margin-bottom:10px; color:#555;">📋 Добавленные отделы:</h4>
                     <?php foreach ($flightDepartments as $fd): ?>
+                        <?php if ($fd['department_id'] == $userDeptId)
+                            continue; // ← СКРЫВАЕМ ОТДЕЛ РУКОВОДИТЕЛЯ ?>
                         <div class="create-dept-item">
                             <span class="name">🏢 <?= htmlspecialchars($fd['dept_name']) ?></span>
                             <span class="seats"><?= $fd['total_seats'] ?> мест</span>

@@ -15,8 +15,8 @@ require_once __DIR__ . '/../views/layouts/header.php';
 
 $pdo = getDB();
 
-// ===== СПИСОК ТАБЛИЦ =====
-$tables = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+// ===== СПИСОК ТАБЛИЦ (MySQL) =====
+$tables = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
 
 // ===== ПАРАМЕТРЫ ПАГИНАЦИИ =====
 $perPage = 10;
@@ -52,7 +52,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
             $pdo->exec("DELETE FROM seats");
             $pdo->exec("DELETE FROM flight_departments");
             $pdo->exec("DELETE FROM flights");
-            $pdo->exec("DELETE FROM sqlite_sequence WHERE name IN ('seats', 'flight_departments', 'flights')");
+            // MySQL: сброс автоинкремента
+            $pdo->exec("ALTER TABLE seats AUTO_INCREMENT = 1");
+            $pdo->exec("ALTER TABLE flight_departments AUTO_INCREMENT = 1");
+            $pdo->exec("ALTER TABLE flights AUTO_INCREMENT = 1");
 
             $pdo->commit();
             $cleanMessage = '✅ База данных успешно очищена! Все рейсы, места и бронирования удалены. Пользователи и отделы сохранены.';
@@ -139,10 +142,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
             $whereClause = '';
             $params = [];
 
-            // Получаем колонки таблицы
-            $stmtCols = $pdo->query("PRAGMA table_info($currentTable)");
+            // Получаем колонки таблицы (MySQL)
+            $stmtCols = $pdo->query("DESCRIBE $currentTable");
             $colsInfo = $stmtCols->fetchAll(PDO::FETCH_ASSOC);
-            $columns = array_column($colsInfo, 'name');
+            $columns = array_column($colsInfo, 'Field');
 
             // ===== МАППИНГ ДЛЯ СТАТУСОВ =====
             $statusMap = [

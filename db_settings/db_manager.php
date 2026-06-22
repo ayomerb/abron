@@ -69,11 +69,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['execute_sql'])) {
     }
 }
 
+// ===== ПОЛУЧАЕМ СПИСОК ТАБЛИЦ (MySQL) =====
 $tables = [];
-$tablesData = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")->fetchAll(PDO::FETCH_COLUMN);
+$tablesData = $pdo->query("SHOW TABLES")->fetchAll(PDO::FETCH_COLUMN);
 
 foreach ($tablesData as $tableName) {
-    $columns = $pdo->query("PRAGMA table_info('$tableName')")->fetchAll(PDO::FETCH_ASSOC);
+    // Получаем структуру таблицы (MySQL)
+    $stmt = $pdo->query("DESCRIBE $tableName");
+    $columns = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
     $count = $pdo->query("SELECT COUNT(*) FROM $tableName")->fetchColumn();
     $tables[$tableName] = [
         'columns' => $columns,
@@ -126,11 +130,11 @@ foreach ($tablesData as $tableName) {
                         <tbody>
                             <?php foreach ($data['columns'] as $col): ?>
                                 <tr>
-                                    <td><strong><?= htmlspecialchars($col['name']) ?></strong></td>
-                                    <td><span class="sql-badge sql-badge-type"><?= htmlspecialchars($col['type']) ?></span></td>
-                                    <td><?= $col['notnull'] ? 'Нет' : 'Да' ?></td>
-                                    <td><?= $col['dflt_value'] !== null ? htmlspecialchars($col['dflt_value']) : 'NULL' ?></td>
-                                    <td><?= $col['pk'] ? '<span class="sql-badge sql-badge-pk">PK</span>' : '' ?></td>
+                                    <td><strong><?= htmlspecialchars($col['Field']) ?></strong></td>
+                                    <td><span class="sql-badge sql-badge-type"><?= htmlspecialchars($col['Type']) ?></span></td>
+                                    <td><?= $col['Null'] === 'NO' ? 'Нет' : 'Да' ?></td>
+                                    <td><?= $col['Default'] !== null ? htmlspecialchars($col['Default']) : 'NULL' ?></td>
+                                    <td><?= $col['Key'] === 'PRI' ? '<span class="sql-badge sql-badge-pk">PK</span>' : '' ?></td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

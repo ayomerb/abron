@@ -1,30 +1,38 @@
 <?php
 // ============================================
-// ��������������� �������
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
 // ============================================
 
 require_once __DIR__ . '/TimeHelper.php';
 require_once __DIR__ . '/../../config/config.php';
+require_once __DIR__ . '/../Core/Database.php';
 
 // ============================================
-// ����������� � �� (����� �����, ��Ĩ���)
+// РОЛИ ПОЛЬЗОВАТЕЛЕЙ
 // ============================================
+
 
 function getDB()
 {
-    try {
-        $pdo = new \PDO('sqlite:' . __DIR__ . '/../../config/database.sqlite');
-        $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
-        $pdo->setAttribute(\PDO::ATTR_TIMEOUT, 10);
-        return $pdo;
-    } catch (\PDOException $e) {
-        die("������ ��: " . $e->getMessage());
-    }
-}
+    static $pdo = null;
 
-// ============================================
-// ���� �������������
-// ============================================
+    if ($pdo === null) {
+        try {
+            $pdo = new \PDO("mysql:host=" . DB_HOST . ";dbname=" . DB_NAME . ";charset=utf8mb4", DB_USER, DB_PASS);
+            $pdo->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
+            $pdo->setAttribute(\PDO::ATTR_TIMEOUT, 30);
+            $pdo->setAttribute(\PDO::MYSQL_ATTR_INIT_COMMAND, "SET NAMES utf8mb4");
+
+            // ===== MySQL ТОЖЕ UTC+5 =====
+            $pdo->exec("SET time_zone = '+05:00'");
+
+        } catch (\PDOException $e) {
+            die("Ошибка БД: " . $e->getMessage());
+        }
+    }
+
+    return $pdo;
+}
 
 function isAdmin()
 {
@@ -37,8 +45,10 @@ function isLoggedIn()
 }
 
 // ============================================
-// �������������� �������
+// АВТОМАТИЧЕСКАЯ ОЧИСТКА
 // ============================================
+
+// app/Helpers/functions.php - функция cleanupCompletedFlights()
 
 function cleanupCompletedFlights()
 {
@@ -46,7 +56,13 @@ function cleanupCompletedFlights()
     $deletedCount = 0;
 
     try {
-        $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+        // Проверяем существование таблицы archived_flights (MySQL)
+        $stmtCheck = $pdo->query("
+            SELECT TABLE_NAME 
+            FROM information_schema.tables 
+            WHERE table_schema = DATABASE() 
+            AND table_name = 'archived_flights'
+        ");
         $tableExists = $stmtCheck->fetch();
 
         $currentDate = getLocalDate();
@@ -57,13 +73,14 @@ function cleanupCompletedFlights()
             WHERE date < '$currentDate'
                OR (date = '$currentDate' AND time <= '$timeThreshold')
         ");
-        $completedFlights = $stmt->fetchAll(\PDO::FETCH_COLUMN);
+        $completedFlights = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
         foreach ($completedFlights as $flightId) {
             if ($tableExists) {
+                // ===== ИСПРАВЛЕНО: NOW() вместо datetime('now') =====
                 $stmtUpdate = $pdo->prepare("
                     UPDATE archived_flights 
-                    SET status = 'completed', updated_at = datetime('now')
+                    SET status = 'completed', updated_at = NOW()
                     WHERE original_id = ?
                 ");
                 $stmtUpdate->execute([$flightId]);
@@ -83,8 +100,8 @@ function cleanupCompletedFlights()
 
         return $deletedCount;
 
-    } catch (\PDOException $e) {
-        error_log("������ �������: " . $e->getMessage());
+    } catch (PDOException $e) {
+        error_log("Ошибка очистки: " . $e->getMessage());
         return 0;
     }
 }
@@ -102,13 +119,13 @@ function autoCleanup()
         $_SESSION['last_cleanup'] = $currentTime;
         $count = cleanupCompletedFlights();
         if ($count > 0) {
-            error_log("������� ����������� ������: $count");
+            error_log("Очищено завершённых рейсов: $count");
         }
     }
 }
 
 // ============================================
-// ������������
+// ПОЛЬЗОВАТЕЛИ
 // ============================================
 
 function getUserByLogin($login)
@@ -170,13 +187,16 @@ function getDepartments()
 }
 
 // ============================================
-// �����
+// РЕЙСЫ
 // ============================================
 
 function createFlight($name, $date, $time, $adminId, $departmentId = null)
 {
     $pdo = getDB();
-    $stmt = $pdo->prepare("INSERT INTO flights (name, date, time, created_by, department_id, created_at) VALUES (?, ?, ?, ?, ?, datetime('now'))");
+    $stmt = $pdo->prepare("
+        INSERT INTO flights (name, date, time, created_by, department_id, created_at) 
+        VALUES (?, ?, ?, ?, ?, NOW())
+    ");
     $stmt->execute([$name, $date, $time, $adminId, $departmentId]);
     $flightId = $pdo->lastInsertId();
 
@@ -242,7 +262,7 @@ function getUpcomingFlights($limit = 5)
 }
 
 // ============================================
-// ������ (����� � �������)
+// ОТДЕЛЫ (СВЯЗЬ С РЕЙСАМИ)
 // ============================================
 
 function addDepartmentToFlight($flightId, $departmentId, $totalSeats)
@@ -318,7 +338,7 @@ function getUserBookedSeats($userId, $flightId)
 }
 
 // ============================================
-// ������������
+// БРОНИРОВАНИЕ
 // ============================================
 
 function bookSeat($seatId, $userId, $occupantName, $occupantEmployeeId, $maxRetries = 5)
@@ -403,7 +423,7 @@ function getSeatOccupantInfo($seatId)
     $stmt = $pdo->prepare("
         SELECT s.*, 
                d.name as dept_name,
-               u.login as booked_by_login
+               u.full_name as booked_by_name
         FROM seats s
         LEFT JOIN departments d ON s.department_id = d.id
         LEFT JOIN users u ON s.booked_by = u.id
@@ -411,6 +431,47 @@ function getSeatOccupantInfo($seatId)
     ");
     $stmt->execute([$seatId]);
     return $stmt->fetch(\PDO::FETCH_ASSOC);
+}
+
+// ============================================
+// ПРОВЕРКА БЛОКИРОВКИ РЕЙСА
+// ============================================
+
+/**
+ * Проверяет, заблокирован ли рейс для редактирования
+ * @param string $flightDate Дата рейса (Y-m-d)
+ * @param string $flightTime Время рейса (H:i:s или H:i)
+ * @param int $hours За сколько часов блокировать (по умолчанию 2)
+ * @return bool true - заблокирован (нельзя редактировать), false - можно редактировать
+ */
+function isFlightLocked($flightDate, $flightTime, $hours = 2)
+{
+    $flightDateTime = strtotime($flightDate . ' ' . $flightTime);
+    $currentTime = time();
+    $lockTime = $flightDateTime - ($hours * 3600); // За 2 часа до вылета
+
+    return $currentTime >= $lockTime;
+}
+
+/**
+ * Получить статус рейса для отображения
+ * @param string $flightDate Дата рейса (Y-m-d)
+ * @param string $flightTime Время рейса (H:i:s или H:i)
+ * @return array ['status' => 'active'|'locked'|'completed', 'label' => 'Активен'|'Скоро вылет'|'Завершён']
+ */
+function getFlightStatus($flightDate, $flightTime)
+{
+    $flightDateTime = strtotime($flightDate . ' ' . $flightTime);
+    $currentTime = time();
+    $lockTime = $flightDateTime - (2 * 3600); // За 2 часа до вылета
+
+    if ($currentTime >= $flightDateTime) {
+        return ['status' => 'completed', 'label' => 'Завершён', 'class' => 'status-completed'];
+    } elseif ($currentTime >= $lockTime) {
+        return ['status' => 'locked', 'label' => 'Скоро вылет', 'class' => 'status-locked'];
+    } else {
+        return ['status' => 'active', 'label' => 'Активен', 'class' => 'status-active'];
+    }
 }
 
 function getFlightSeats($flightId)
@@ -452,9 +513,9 @@ function getDepartmentSeatsWithCommon($flightId, $departmentId)
     $pdo = getDB();
     $stmt = $pdo->prepare("
         SELECT s.*, 
-               COALESCE(d.name, '�����') as dept_name, 
+               COALESCE(d.name, 'Общий') as dept_name, 
                d.id as dept_id,
-               u.login as booked_by_login
+               u.full_name as booked_by_name
         FROM seats s
         LEFT JOIN departments d ON s.department_id = d.id
         LEFT JOIN users u ON s.booked_by = u.id
@@ -472,43 +533,50 @@ function getFlightDeptStats($flightId)
     $stmt = $pdo->prepare("
         SELECT 
             COALESCE(d.id, 0) as id,
-            COALESCE(d.name, '�����') as name,
+            COALESCE(d.name, 'Общий') as name,
             COUNT(s.id) as total,
             SUM(CASE WHEN s.status = 'free' THEN 1 ELSE 0 END) as free,
             SUM(CASE WHEN s.status = 'booked' THEN 1 ELSE 0 END) as booked
         FROM seats s
         LEFT JOIN departments d ON s.department_id = d.id
         WHERE s.flight_id = ?
-        GROUP BY COALESCE(d.id, 0)
-        ORDER BY CASE WHEN d.id IS 999 THEN 1 ELSE 0 END, d.name
+        GROUP BY d.id, d.name
+        ORDER BY CASE WHEN d.id = 999 THEN 1 ELSE 0 END, d.name
     ");
     $stmt->execute([$flightId]);
     return $stmt->fetchAll(\PDO::FETCH_ASSOC);
 }
+// ============================================
+// АРХИВ
+// ============================================
 
-// ============================================
-// �����
-// ============================================
+// app/Helpers/functions.php - функция saveFlightToArchive()
 
 function saveFlightToArchive($flightId)
 {
     $pdo = getDB();
 
-    $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+    // Проверяем существование таблицы archived_flights (MySQL)
+    $stmtCheck = $pdo->query("
+        SELECT TABLE_NAME 
+        FROM information_schema.tables 
+        WHERE table_schema = DATABASE() 
+        AND table_name = 'archived_flights'
+    ");
     if (!$stmtCheck->fetch()) {
         return false;
     }
 
     $stmt = $pdo->prepare("SELECT * FROM flights WHERE id = ?");
     $stmt->execute([$flightId]);
-    $flight = $stmt->fetch(\PDO::FETCH_ASSOC);
+    $flight = $stmt->fetch(PDO::FETCH_ASSOC);
 
     if (!$flight)
         return false;
 
     $stmtSeats = $pdo->prepare("
         SELECT s.*, d.name as dept_name,
-               u.login as booked_by_login
+               u.full_name as booked_by_name
         FROM seats s
         JOIN departments d ON s.department_id = d.id
         LEFT JOIN users u ON s.booked_by = u.id
@@ -516,7 +584,7 @@ function saveFlightToArchive($flightId)
         ORDER BY s.seat_number
     ");
     $stmtSeats->execute([$flightId]);
-    $seats = $stmtSeats->fetchAll(\PDO::FETCH_ASSOC);
+    $seats = $stmtSeats->fetchAll(PDO::FETCH_ASSOC);
 
     $stmtDepts = $pdo->prepare("
         SELECT fd.*, d.name as dept_name
@@ -525,7 +593,7 @@ function saveFlightToArchive($flightId)
         WHERE fd.flight_id = ?
     ");
     $stmtDepts->execute([$flightId]);
-    $departments = $stmtDepts->fetchAll(\PDO::FETCH_ASSOC);
+    $departments = $stmtDepts->fetchAll(PDO::FETCH_ASSOC);
 
     $status = 'active';
     $currentDate = getLocalDate();
@@ -540,10 +608,11 @@ function saveFlightToArchive($flightId)
     $exists = $stmtCheck->fetch();
 
     if ($exists) {
+        // ===== ИСПРАВЛЕНО: NOW() вместо datetime('now') =====
         $stmtUpdate = $pdo->prepare("
             UPDATE archived_flights 
             SET name = ?, date = ?, time = ?, 
-                updated_at = datetime('now'),
+                updated_at = NOW(),
                 status = ?,
                 seats_data = ?,
                 departments_data = ?
@@ -560,11 +629,12 @@ function saveFlightToArchive($flightId)
         ]);
         return $exists['id'];
     } else {
+        // ===== ИСПРАВЛЕНО: NOW() вместо datetime('now') =====
         $stmtInsert = $pdo->prepare("
             INSERT INTO archived_flights (
                 original_id, name, date, time, created_by, created_at, updated_at,
                 status, seats_data, departments_data
-            ) VALUES (?, ?, ?, ?, ?, datetime('now'), datetime('now'), ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, NOW(), NOW(), ?, ?, ?)
         ");
         $stmtInsert->execute([
             $flightId,
@@ -584,13 +654,19 @@ function getArchivedFlights($status = null)
 {
     $pdo = getDB();
 
-    $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+    // Проверяем существование таблицы archived_flights (MySQL)
+    $stmtCheck = $pdo->query("
+        SELECT TABLE_NAME 
+        FROM information_schema.tables 
+        WHERE table_schema = DATABASE() 
+        AND table_name = 'archived_flights'
+    ");
     if (!$stmtCheck->fetch()) {
         return [];
     }
 
     $sql = "
-        SELECT af.*, u.login as creator 
+        SELECT af.*, u.full_name as creator_name 
         FROM archived_flights af
         JOIN users u ON af.created_by = u.id
     ";
@@ -611,7 +687,7 @@ function getArchivedFlight($id)
 {
     $pdo = getDB();
     $stmt = $pdo->prepare("
-        SELECT af.*, u.login as creator 
+        SELECT af.*, u.full_name as creator_name 
         FROM archived_flights af
         JOIN users u ON af.created_by = u.id
         WHERE af.id = ?
@@ -631,7 +707,13 @@ function getArchivedFlightsCount()
 {
     $pdo = getDB();
 
-    $stmtCheck = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='archived_flights'");
+    // Проверяем существование таблицы archived_flights (MySQL)
+    $stmtCheck = $pdo->query("
+        SELECT TABLE_NAME 
+        FROM information_schema.tables 
+        WHERE table_schema = DATABASE() 
+        AND table_name = 'archived_flights'
+    ");
     if (!$stmtCheck->fetch()) {
         return 0;
     }
@@ -661,18 +743,11 @@ function getArchivedFlightWithCreator($id)
         WHERE af.id = ?
     ");
     $stmt->execute([$id]);
-    $flight = $stmt->fetch(PDO::FETCH_ASSOC);
+    $flight = $stmt->fetch(\PDO::FETCH_ASSOC);
 
     if ($flight) {
         $flight['seats_data'] = json_decode($flight['seats_data'], true);
         $flight['departments_data'] = json_decode($flight['departments_data'], true);
-
-        // ��������� ��� ��������� � �����
-        if (!empty($flight['seats_data'])) {
-            foreach ($flight['seats_data'] as &$seat) {
-                // ����� ����� �������� ����������� ���, ���� �����
-            }
-        }
     }
 
     return $flight;
