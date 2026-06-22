@@ -24,10 +24,14 @@ if (!$flightId) {
 
 $pdo = getDB();
 
+// ===== ПРАВИЛЬНЫЙ ЗАПРОС С ФИО И ОТДЕЛОМ СОЗДАТЕЛЯ =====
 $stmt = $pdo->prepare("
-    SELECT f.*, u.login as creator 
+    SELECT f.*, 
+           u.full_name as creator_name,
+           d.name as creator_dept
     FROM flights f
     JOIN users u ON f.created_by = u.id
+    LEFT JOIN departments d ON u.department_id = d.id
     WHERE f.id = ?
 ");
 $stmt->execute([$flightId]);
@@ -38,6 +42,7 @@ if (!$flight) {
     exit;
 }
 
+// ===== МЕСТА С ФИО КТО ЗАНЯЛ =====
 $stmt = $pdo->prepare("
     SELECT s.*, 
        d.name as dept_name, 
@@ -86,7 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_seats'])) {
                 $success = "✅ Успешно назначено $assigned мест отделу!";
                 $stmt = $pdo->prepare("
                     SELECT s.*, d.name as dept_name, d.id as dept_id,
-                           u.login as booked_by_login
+                           u.full_name as booked_by_name,
+                           s.occupant_name,
+                           s.occupant_employee_id
                     FROM seats s
                     LEFT JOIN departments d ON s.department_id = d.id
                     LEFT JOIN users u ON s.booked_by = u.id
@@ -124,7 +131,6 @@ function renderSeatAdmin($seatData)
     $status = $seatData['status'] ?? 'free';
     $deptId = (int) ($seatData['dept_id'] ?? 0);
     $deptName = htmlspecialchars($seatData['dept_name'] ?? 'Общий');
-    // ===== БЕРЁМ ФИО ИЗ booked_by_name, А НЕ ID =====
     $bookedByName = htmlspecialchars($seatData['booked_by_name'] ?? $seatData['booked_by_login'] ?? '');
     $occupantName = htmlspecialchars($seatData['occupant_name'] ?? '');
     $occupantEmployeeId = htmlspecialchars($seatData['occupant_employee_id'] ?? '');
@@ -188,7 +194,11 @@ function renderSeatAdmin($seatData)
             <div class="flight-meta">
                 <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
                 <span>🕐 <?= htmlspecialchars($flight['time'] ?? '12:00') ?></span>
-                <span>👤 Создал: <?= htmlspecialchars($flight['creator']) ?></span>
+                <span>👤 Создал: <?= htmlspecialchars($flight['creator_name'] ?? 'Неизвестно') ?>
+                    <?php if (!empty($flight['creator_dept'])): ?>
+                        (<?= htmlspecialchars($flight['creator_dept']) ?>)
+                    <?php endif; ?>
+                </span>
             </div>
         </div>
         <a href="manage_flights.php" class="btn-back">← Назад</a>

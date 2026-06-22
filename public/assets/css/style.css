@@ -7,7 +7,10 @@
     box-sizing: border-box;
 }
 
+
+
 body {
+    overflow-y: auto;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     background: linear-gradient(135deg, #0a1628 0%, #162a4a 100%);
     min-height: 100vh;
@@ -733,6 +736,7 @@ body {
     .booking-flight-header .date {
         font-size: 1.2rem;
         font-weight: 600;
+        color: black;
     }
 
     .booking-flight-header .dept-info {
@@ -3720,6 +3724,7 @@ body {
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
+            color: rgba(0,0,0);
         }
 
         .viewdb-table-content table tbody tr:hover {
@@ -3795,6 +3800,55 @@ body {
         text-overflow: ellipsis;
         white-space: nowrap;
     }
+
+
+/* ===== ВЫБОР ТАБЛИЦЫ В VIEW_DB ===== */
+.viewdb-table-selector {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 20px 0;
+    padding: 15px 20px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    justify-content: center;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+    .viewdb-table-selector .table-btn {
+        padding: 10px 24px;
+        border-radius: 8px;
+        text-decoration: none;
+        transition: all 0.25s ease;
+        font-weight: 600;
+        font-size: 0.95rem;
+        border: 2px solid transparent;
+        cursor: pointer;
+        background: #2a3a5a;
+        color: #a0b4d0;
+        text-align: center;
+        min-width: 120px;
+    }
+
+        .viewdb-table-selector .table-btn:hover {
+            transform: translateY(-2px);
+            background: #3a4a6a;
+            color: #ffffff;
+            border-color: rgba(102, 126, 234, 0.3);
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .viewdb-table-selector .table-btn.active {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #ffffff;
+            border-color: #667eea;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
+        }
+
+            .viewdb-table-selector .table-btn.active:hover {
+                transform: translateY(-2px) scale(1.02);
+                box-shadow: 0 6px 25px rgba(102, 126, 234, 0.4);
+            }
 
 /* ============================================
    АДАПТИВНОСТЬ
@@ -4220,4 +4274,8 @@ body {
         font-size: 0.95rem;
         padding: 10px 15px;
     }
+}
+
+html, body {
+    overscroll-behavior: none;
 }
