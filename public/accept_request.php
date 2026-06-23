@@ -109,7 +109,7 @@ function renderSeatForAccept($seatData, $request)
     }
 
     $html = '<div class="' . implode(' ', $classes) . '"';
-    $html .= ' title="' . $title . '"';
+    //$html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-status="' . $status . '"';

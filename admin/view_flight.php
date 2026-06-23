@@ -177,7 +177,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
     }
 
     $html = '<div class="' . implode(' ', $classes) . '"';
-    $html .= ' title="' . $title . '"';
+    // $html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-dept-id="' . ($seatData['dept_id'] ?? 'null') . '"';
@@ -226,7 +226,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                 </span>
             </div>
         </div>
-        <a href="manage_flights.php" class="btn-back">← Назад</a>
+        <a href="manage_flights.php" class="btn-back">Назад</a>
     </div>
     
     <?php if ($error): ?>

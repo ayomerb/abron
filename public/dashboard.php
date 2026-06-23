@@ -225,7 +225,7 @@ else {
                         <label>По:</label>
                         <input type="date" name="date_to" value="<?= htmlspecialchars($_GET['date_to'] ?? '') ?>">
                     </div>
-                    <button type="submit" class="btn-filter">🔍 Применить</button>
+                    <button type="submit" class="btn-filter">Применить</button>
                     <button type="button" class="btn-reset" onclick="dashResetFilter()">✕ Сбросить</button>
                     
                     <?php if (isset($_GET['search']) || isset($_GET['date_from']) || isset($_GET['date_to'])): ?>

@@ -97,7 +97,7 @@ function renderSeatArchived($seatData)
     }
 
     $html = '<div class="' . implode(' ', $classes) . '"';
-    $html .= ' title="' . $title . '"';
+    //$html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-dept-id="' . ($deptId ?? 'null') . '"';

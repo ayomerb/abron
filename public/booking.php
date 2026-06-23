@@ -469,7 +469,7 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
 
     // ===== ФОРМИРУЕМ HTML =====
     $html = '<div class="' . implode(' ', $classes) . '"';
-    $html .= ' title="' . $title . '"';
+    //$html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-dept-id="' . $deptId . '"';
@@ -518,7 +518,7 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
                 <span class="common-info">Общие свободные места: <?= $commonFreeSeats ?></span>
             </div>
         </div>
-        <a href="/public/dashboard.php" class="btn" style="background:#888; color:white; padding:8px 16px; border-radius:8px; text-decoration:none;">Назад</a>
+        <a href="/public/dashboard.php" class="btn" style="background:#888; color:white; padding:8px 16px; border-radius:8px; text-decoration:none; font-size: 1.1rem;">Назад</a>
     </div>
     
     <?php if ($error): ?>

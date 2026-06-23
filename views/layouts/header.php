@@ -84,7 +84,7 @@ if ($isLoggedIn && !$isAdmin) {
         
         <div class="notification-dropdown" id="notificationDropdown" style="display:none;">
             <div class="notification-header">
-                <span>🔔 Уведомления</span>
+                <span>Уведомления</span>
                 <button onclick="markAllAsRead()" class="mark-all-read">Все прочитаны</button>
             </div>
             <div class="notification-list" id="notificationList">

@@ -1,6 +1,6 @@
 <?php
 // ============================================
-// МОИ ЗАПРОСЫ НА МЕСТА
+// МОИ ЗАПРОСЫ НА МЕСТА (С ПАГИНАЦИЕЙ)
 // ============================================
 
 require_once __DIR__ . '/../app/autoload.php';
@@ -30,6 +30,12 @@ $userId = (int) $_SESSION['user_id'];
 $userDeptId = (int) ($_SESSION['user_department_id'] ?? 0);
 $error = '';
 $success = '';
+
+// ===== ПАГИНАЦИЯ =====
+$perPage = 5;
+$currentTab = isset($_GET['tab']) ? $_GET['tab'] : 'pending';
+$page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
+$offset = ($page - 1) * $perPage;
 
 // ===== ОБРАБОТКА СОЗДАНИЯ ЗАПРОСА =====
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
@@ -69,11 +75,65 @@ if (isset($_GET['cancel']) && isset($_GET['id'])) {
 
 // ===== ПОЛУЧАЕМ ДАННЫЕ =====
 $activeFlights = getActiveFlightsForRequest();
-$pendingRequests = getUserRequests($userId, 'pending');
-$acceptedRequests = getUserRequests($userId, 'accepted');
-$rejectedRequests = getUserRequests($userId, 'rejected');
-$expiredRequests = getUserRequests($userId, 'expired');
-$cancelledRequests = getUserRequests($userId, 'cancelled');
+
+// ===== ФУНКЦИЯ ДЛЯ ПОЛУЧЕНИЯ ЗАПРОСОВ С ПАГИНАЦИЕЙ =====
+function getRequestsWithPagination($userId, $status, $page, $perPage)
+{
+    $pdo = getDB();
+    $offset = ($page - 1) * $perPage;
+
+    // Приводим к int
+    $perPage = (int) $perPage;
+    $offset = (int) $offset;
+    $userId = (int) $userId;
+
+    // Получаем общее количество
+    $stmt = $pdo->prepare("
+        SELECT COUNT(*) as total 
+        FROM flight_requests fr
+        JOIN flights f ON fr.flight_id = f.id
+        WHERE fr.requester_id = ? AND fr.status = ?
+    ");
+    $stmt->execute([$userId, $status]);
+    $total = (int) $stmt->fetch()['total'];
+    $totalPages = ceil($total / $perPage);
+
+    // Получаем записи
+    $stmt = $pdo->prepare("
+        SELECT fr.*, 
+               f.name as flight_name,
+               f.date as flight_date,
+               f.time as flight_time,
+               u.full_name as accepted_by_name,
+               s.seat_number as seat_number
+        FROM flight_requests fr
+        JOIN flights f ON fr.flight_id = f.id
+        LEFT JOIN users u ON fr.accepted_by = u.id
+        LEFT JOIN seats s ON fr.accepted_seat_id = s.id
+        WHERE fr.requester_id = ? AND fr.status = ?
+        ORDER BY fr.created_at DESC
+        LIMIT $perPage OFFSET $offset
+    ");
+    $stmt->execute([$userId, $status]);
+    $requests = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    return [
+        'requests' => $requests,
+        'total' => $total,
+        'totalPages' => $totalPages,
+        'currentPage' => $page
+    ];
+}
+
+// Получаем данные для всех статусов
+$statuses = ['pending', 'accepted', 'rejected', 'expired', 'cancelled'];
+$allData = [];
+foreach ($statuses as $status) {
+    $allData[$status] = getRequestsWithPagination($userId, $status, 1, $perPage);
+}
+
+// Для активной вкладки получаем данные с текущей страницей
+$currentData = getRequestsWithPagination($userId, $currentTab, $page, $perPage);
 
 // ===== АКТИВНЫЕ ЗАПРОСЫ ДЛЯ УВЕДОМЛЕНИЙ =====
 $activeRequestsForOthers = getActiveRequestsForUser($userId);
@@ -84,8 +144,8 @@ $unreadCount = getUnreadNotificationsCount($userId);
     <div class="my-requests-header">
         <h2>📩 Мои запросы</h2>
         <div class="header-actions">
-            <button class="btn btn-primary" onclick="openCreateRequestModal()">➕ Создать запрос</button>
-            <a href="/public/dashboard.php" class="btn btn-secondary">← Назад</a>
+            <button class="btn btn-primary" onclick="openCreateRequestModal()"> Создать запрос</button>
+            <a href="/public/dashboard.php" class="btn btn-secondary">Назад</a>
         </div>
     </div>
     
@@ -98,35 +158,46 @@ $unreadCount = getUnreadNotificationsCount($userId);
     
     <!-- ===== ВКЛАДКИ ===== -->
     <div class="my-requests-tabs">
-        <button class="tab-btn active" data-tab="pending">
-            Активные <span class="badge"><?= count($pendingRequests) ?></span>
-        </button>
-        <button class="tab-btn" data-tab="accepted">
-            ✅ Принятые <span class="badge"><?= count($acceptedRequests) ?></span>
-        </button>
-        <button class="tab-btn" data-tab="rejected">
-            ❌ Отклоненные <span class="badge"><?= count($rejectedRequests) ?></span>
-        </button>
-        <button class="tab-btn" data-tab="expired">
-            ⏰ Истекшие <span class="badge"><?= count($expiredRequests) ?></span>
-        </button>
-        <button class="tab-btn" data-tab="cancelled">
-            🗑️ Отмененные <span class="badge"><?= count($cancelledRequests) ?></span>
-        </button>
+        <a href="?tab=pending&page=1" class="tab-btn <?= $currentTab === 'pending' ? 'active' : '' ?>" style="text-decoration:none;" >
+            Активные <span class="badge"><?= $allData['pending']['total'] ?></span>
+        </a>
+        <a href="?tab=accepted&page=1" class="tab-btn <?= $currentTab === 'accepted' ? 'active' : '' ?>" style="text-decoration:none;" >
+            Принятые <span class="badge"><?= $allData['accepted']['total'] ?></span>
+        </a>
+        <a href="?tab=rejected&page=1" class="tab-btn <?= $currentTab === 'rejected' ? 'active' : '' ?>" style="text-decoration:none;" >
+            Отклоненные <span class="badge"><?= $allData['rejected']['total'] ?></span>
+        </a>
+        <a href="?tab=expired&page=1" class="tab-btn <?= $currentTab === 'expired' ? 'active' : '' ?>" style="text-decoration:none;" >
+            Истекшие <span class="badge"><?= $allData['expired']['total'] ?></span>
+        </a>
+        <a href="?tab=cancelled&page=1" class="tab-btn <?= $currentTab === 'cancelled' ? 'active' : '' ?>" style="text-decoration:none;" >
+            Отмененные <span class="badge"><?= $allData['cancelled']['total'] ?></span>
+        </a>
     </div>
     
-    <!-- ===== АКТИВНЫЕ ЗАПРОСЫ ===== -->
-    <div class="tab-content active" id="tab-pending">
-        <?php if (empty($pendingRequests)): ?>
+    <!-- ===== КОНТЕНТ ВКЛАДКИ ===== -->
+    <div class="tab-content active">
+        <?php if (empty($currentData['requests'])): ?>
             <div class="empty-state">
                 <span class="icon">📭</span>
-                <p>Нет активных запросов</p>
+                <p>Нет запросов в этом разделе</p>
             </div>
         <?php else: ?>
-            <?php foreach ($pendingRequests as $request): ?>
-                <div class="request-card pending">
+            <?php foreach ($currentData['requests'] as $request): ?>
+                <div class="request-card <?= $request['status'] ?>">
                     <div class="request-header">
-                        <span class="status-badge pending">🟡 Ожидает</span>
+                        <span class="status-badge <?= $request['status'] ?>">
+                            <?php
+                            $statusLabels = [
+                                'pending' => 'Ожидает',
+                                'accepted' => 'Принят',
+                                'rejected' => 'Отклонен',
+                                'expired' => 'Истек',
+                                'cancelled' => 'Отменен'
+                            ];
+                            echo $statusLabels[$request['status']] ?? $request['status'];
+                            ?>
+                        </span>
                         <span class="request-date"><?= date('d.m.Y H:i', strtotime($request['created_at'])) ?></span>
                     </div>
                     <div class="request-body">
@@ -141,171 +212,98 @@ $unreadCount = getUnreadNotificationsCount($userId);
                             <span class="label">📋 Табельный:</span>
                             <span class="value"><?= htmlspecialchars($request['occupant_employee_id']) ?></span>
                         </div>
+                        <?php if ($request['status'] === 'accepted' && $request['seat_number']): ?>
+                            <div class="seat-info">
+                                <span class="label">💺 Место:</span>
+                                <span class="value highlight"><?= htmlspecialchars($request['seat_number']) ?></span>
+                            </div>
+                            <div class="accepted-by-info">
+                                <span class="label">👤 Принял:</span>
+                                <span class="value"><?= htmlspecialchars($request['accepted_by_name'] ?? 'Неизвестно') ?></span>
+                            </div>
+                        <?php endif; ?>
                         <div class="reason-info">
                             <span class="label">📝 Причина:</span>
                             <span class="value"><?= htmlspecialchars($request['reason']) ?></span>
                         </div>
-                        <div class="expires-info">
-                            <span class="label">⏰ Истекает:</span>
-                            <span class="value"><?= date('d.m.Y H:i', strtotime($request['expires_at'])) ?></span>
-                        </div>
+                        <?php if ($request['status'] === 'pending'): ?>
+                            <div class="expires-info">
+                                <span class="label">⏰ Истекает:</span>
+                                <span class="value"><?= date('d.m.Y H:i', strtotime($request['expires_at'])) ?></span>
+                            </div>
+                        <?php endif; ?>
                     </div>
                     <div class="request-actions">
-                        <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-view">👁️ Просмотр рейса</a>
-                        <a href="?cancel=1&id=<?= $request['id'] ?>" class="btn-small btn-cancel" onclick="return confirm('Отменить запрос?')">❌ Отменить</a>
+                        <?php if ($request['status'] === 'pending'): ?>
+                            <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-view">👁️ Просмотр рейса</a>
+                            <a href="?cancel=1&id=<?= $request['id'] ?>&tab=<?= $currentTab ?>&page=<?= $page ?>" class="btn-small btn-cancel" onclick="return confirm('Отменить запрос?')">❌ Отменить</a>
+                        <?php elseif ($request['status'] === 'accepted'): ?>
+                            <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-success">✈️ Перейти на рейс</a>
+                        <?php else: ?>
+                            <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-view">👁️ Просмотр рейса</a>
+                        <?php endif; ?>
                     </div>
                 </div>
             <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
-    
-    <!-- ===== ПРИНЯТЫЕ ЗАПРОСЫ ===== -->
-    <div class="tab-content" id="tab-accepted">
-        <?php if (empty($acceptedRequests)): ?>
-            <div class="empty-state">
-                <span class="icon">📭</span>
-                <p>Нет принятых запросов</p>
-            </div>
-        <?php else: ?>
-            <?php foreach ($acceptedRequests as $request): ?>
-                <div class="request-card accepted">
-                    <div class="request-header">
-                        <span class="status-badge accepted">✅ Принят</span>
-                        <span class="request-date"><?= date('d.m.Y H:i', strtotime($request['created_at'])) ?></span>
-                    </div>
-                    <div class="request-body">
-                        <div class="flight-info">
-                            <span class="flight-name">✈️ <?= htmlspecialchars($request['flight_name']) ?></span>
-                            <span class="flight-date">📅 <?= date('d.m.Y', strtotime($request['flight_date'])) ?></span>
-                            <span class="flight-time">🕐 <?= htmlspecialchars($request['flight_time']) ?></span>
-                        </div>
-                        <div class="passenger-info">
-                            <span class="label">👤 Пассажир:</span>
-                            <span class="value"><?= htmlspecialchars($request['occupant_name']) ?></span>
-                            <span class="label">📋 Табельный:</span>
-                            <span class="value"><?= htmlspecialchars($request['occupant_employee_id']) ?></span>
-                        </div>
-                        <div class="seat-info">
-                            <span class="label">💺 Место:</span>
-                            <span class="value highlight"><?= htmlspecialchars($request['seat_number'] ?? '—') ?></span>
-                        </div>
-                        <div class="accepted-by-info">
-                            <span class="label">👤 Принял:</span>
-                            <span class="value"><?= htmlspecialchars($request['accepted_by_name'] ?? 'Неизвестно') ?></span>
-                        </div>
-                        <div class="reason-info">
-                            <span class="label">📝 Причина:</span>
-                            <span class="value"><?= htmlspecialchars($request['reason']) ?></span>
-                        </div>
-                    </div>
-                    <div class="request-actions">
-                        <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-success">✈️ Перейти на рейс</a>
-                    </div>
+            
+            <!-- ===== ПАГИНАЦИЯ ===== -->
+            <?php if ($currentData['totalPages'] > 1): ?>
+                <div class="archive-pagination" style="margin-top:15px;">
+                    <span class="pagination-info">
+                        Страница <strong><?= $currentData['currentPage'] ?></strong> из <strong><?= $currentData['totalPages'] ?></strong>
+                        (всего <?= $currentData['total'] ?> записей)
+                    </span>
+                    
+                    <?php if ($currentData['currentPage'] > 1): ?>
+                        <a href="?tab=<?= $currentTab ?>&page=1">⏮</a>
+                    <?php else: ?>
+                        <span class="disabled">⏮</span>
+                    <?php endif; ?>
+                    
+                    <?php if ($currentData['currentPage'] > 1): ?>
+                        <a href="?tab=<?= $currentTab ?>&page=<?= $currentData['currentPage'] - 1 ?>">◀</a>
+                    <?php else: ?>
+                        <span class="disabled">◀</span>
+                    <?php endif; ?>
+                    
+                    <?php
+                    $startPage = max(1, $currentData['currentPage'] - 2);
+                    $endPage = min($currentData['totalPages'], $currentData['currentPage'] + 2);
+
+                    if ($startPage > 1) {
+                        echo '<a href="?tab=' . $currentTab . '&page=1">1</a>';
+                        if ($startPage > 2)
+                            echo '<span class="page-gap">…</span>';
+                    }
+
+                    for ($i = $startPage; $i <= $endPage; $i++):
+                        if ($i == $currentData['currentPage']):
+                            echo '<span class="active">' . $i . '</span>';
+                        else:
+                            echo '<a href="?tab=' . $currentTab . '&page=' . $i . '">' . $i . '</a>';
+                        endif;
+                    endfor;
+
+                    if ($endPage < $currentData['totalPages']) {
+                        if ($endPage < $currentData['totalPages'] - 1)
+                            echo '<span class="page-gap">…</span>';
+                        echo '<a href="?tab=' . $currentTab . '&page=' . $currentData['totalPages'] . '">' . $currentData['totalPages'] . '</a>';
+                    }
+                    ?>
+                    
+                    <?php if ($currentData['currentPage'] < $currentData['totalPages']): ?>
+                        <a href="?tab=<?= $currentTab ?>&page=<?= $currentData['currentPage'] + 1 ?>">▶</a>
+                    <?php else: ?>
+                        <span class="disabled">▶</span>
+                    <?php endif; ?>
+                    
+                    <?php if ($currentData['currentPage'] < $currentData['totalPages']): ?>
+                        <a href="?tab=<?= $currentTab ?>&page=<?= $currentData['totalPages'] ?>">⏭</a>
+                    <?php else: ?>
+                        <span class="disabled">⏭</span>
+                    <?php endif; ?>
                 </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
-    
-    <!-- ===== ОТКЛОНЕННЫЕ ЗАПРОСЫ ===== -->
-    <div class="tab-content" id="tab-rejected">
-        <?php if (empty($rejectedRequests)): ?>
-            <div class="empty-state">
-                <span class="icon">📭</span>
-                <p>Нет отклоненных запросов</p>
-            </div>
-        <?php else: ?>
-            <?php foreach ($rejectedRequests as $request): ?>
-                <div class="request-card rejected">
-                    <div class="request-header">
-                        <span class="status-badge rejected">❌ Отклонен</span>
-                        <span class="request-date"><?= date('d.m.Y H:i', strtotime($request['created_at'])) ?></span>
-                    </div>
-                    <div class="request-body">
-                        <div class="flight-info">
-                            <span class="flight-name">✈️ <?= htmlspecialchars($request['flight_name']) ?></span>
-                            <span class="flight-date">📅 <?= date('d.m.Y', strtotime($request['flight_date'])) ?></span>
-                            <span class="flight-time">🕐 <?= htmlspecialchars($request['flight_time']) ?></span>
-                        </div>
-                        <div class="passenger-info">
-                            <span class="label">👤 Пассажир:</span>
-                            <span class="value"><?= htmlspecialchars($request['occupant_name']) ?></span>
-                        </div>
-                        <div class="reason-info">
-                            <span class="label">📝 Причина:</span>
-                            <span class="value"><?= htmlspecialchars($request['reason']) ?></span>
-                        </div>
-                    </div>
-                    <div class="request-actions">
-                        <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-view">👁️ Просмотр рейса</a>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
-    
-    <!-- ===== ИСТЕКШИЕ ЗАПРОСЫ ===== -->
-    <div class="tab-content" id="tab-expired">
-        <?php if (empty($expiredRequests)): ?>
-            <div class="empty-state">
-                <span class="icon">📭</span>
-                <p>Нет истекших запросов</p>
-            </div>
-        <?php else: ?>
-            <?php foreach ($expiredRequests as $request): ?>
-                <div class="request-card expired">
-                    <div class="request-header">
-                        <span class="status-badge expired">⏰ Истек</span>
-                        <span class="request-date"><?= date('d.m.Y H:i', strtotime($request['created_at'])) ?></span>
-                    </div>
-                    <div class="request-body">
-                        <div class="flight-info">
-                            <span class="flight-name">✈️ <?= htmlspecialchars($request['flight_name']) ?></span>
-                            <span class="flight-date">📅 <?= date('d.m.Y', strtotime($request['flight_date'])) ?></span>
-                            <span class="flight-time">🕐 <?= htmlspecialchars($request['flight_time']) ?></span>
-                        </div>
-                        <div class="passenger-info">
-                            <span class="label">👤 Пассажир:</span>
-                            <span class="value"><?= htmlspecialchars($request['occupant_name']) ?></span>
-                        </div>
-                    </div>
-                    <div class="request-actions">
-                        <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-view">👁️ Просмотр рейса</a>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        <?php endif; ?>
-    </div>
-    
-    <!-- ===== ОТМЕНЕННЫЕ ЗАПРОСЫ ===== -->
-    <div class="tab-content" id="tab-cancelled">
-        <?php if (empty($cancelledRequests)): ?>
-            <div class="empty-state">
-                <span class="icon">📭</span>
-                <p>Нет отмененных запросов</p>
-            </div>
-        <?php else: ?>
-            <?php foreach ($cancelledRequests as $request): ?>
-                <div class="request-card cancelled">
-                    <div class="request-header">
-                        <span class="status-badge cancelled">🗑️ Отменен</span>
-                        <span class="request-date"><?= date('d.m.Y H:i', strtotime($request['created_at'])) ?></span>
-                    </div>
-                    <div class="request-body">
-                        <div class="flight-info">
-                            <span class="flight-name">✈️ <?= htmlspecialchars($request['flight_name']) ?></span>
-                            <span class="flight-date">📅 <?= date('d.m.Y', strtotime($request['flight_date'])) ?></span>
-                            <span class="flight-time">🕐 <?= htmlspecialchars($request['flight_time']) ?></span>
-                        </div>
-                        <div class="passenger-info">
-                            <span class="label">👤 Пассажир:</span>
-                            <span class="value"><?= htmlspecialchars($request['occupant_name']) ?></span>
-                        </div>
-                    </div>
-                    <div class="request-actions">
-                        <a href="/public/booking.php?flight_id=<?= $request['flight_id'] ?>" class="btn-small btn-view">👁️ Просмотр рейса</a>
-                    </div>
-                </div>
-            <?php endforeach; ?>
+            <?php endif; ?>
         <?php endif; ?>
     </div>
 </div>
@@ -314,7 +312,7 @@ $unreadCount = getUnreadNotificationsCount($userId);
 <div class="modal-overlay" id="createRequestModal" style="display:none;">
     <div class="modal-content">
         <div class="modal-header">
-            <h3>📩 Создать запрос на место</h3>
+            <h3>Создать запрос на место</h3>
             <button class="modal-close" onclick="closeCreateRequestModal()">✕</button>
         </div>
         <form method="POST" id="createRequestForm">
@@ -332,7 +330,7 @@ $unreadCount = getUnreadNotificationsCount($userId);
                         <?php endforeach; ?>
                     </select>
                     <?php if (empty($activeFlights)): ?>
-                        <div class="hint error">⚠️ Нет активных рейсов</div>
+                        <div class="hint error">Нет активных рейсов</div>
                     <?php endif; ?>
                 </div>
                 
@@ -354,7 +352,7 @@ $unreadCount = getUnreadNotificationsCount($userId);
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="closeCreateRequestModal()">Отмена</button>
                 <button type="submit" name="create_request" class="btn btn-primary" <?= empty($activeFlights) ? 'disabled' : '' ?>>
-                    📨 Отправить запрос
+                    Отправить запрос
                 </button>
             </div>
         </form>
@@ -364,18 +362,6 @@ $unreadCount = getUnreadNotificationsCount($userId);
 <?php require_once __DIR__ . '/../views/layouts/footer.php'; ?>
 
 <script>
-// ===== ВКЛАДКИ =====
-document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', function() {
-        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-        this.classList.add('active');
-        
-        const tabId = this.dataset.tab;
-        document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
-        document.getElementById('tab-' + tabId).classList.add('active');
-    });
-});
-
 // ===== МОДАЛЬНОЕ ОКНО =====
 function openCreateRequestModal() {
     document.getElementById('createRequestModal').style.display = 'flex';
