@@ -15,6 +15,7 @@ $pageTitle = 'Мои запросы';
 // ===== ПОДКЛЮЧАЕМ ШАПКУ =====
 require_once __DIR__ . '/../views/layouts/header.php';
 
+
 if (!isLoggedIn()) {
     header('Location: /public/login.php');
     exit;
@@ -319,18 +320,20 @@ $unreadCount = getUnreadNotificationsCount($userId);
             <div class="modal-body">
                 <div class="form-group">
                     <label>Выберите рейс <span class="required">*</span></label>
-                    <select name="flight_id" required>
-                        <option value="">— Выберите рейс —</option>
-                        <?php foreach ($activeFlights as $flight): ?>
-                            <option value="<?= $flight['id'] ?>">
-                                ✈️ <?= htmlspecialchars($flight['name']) ?> 
-                                (<?= date('d.m.Y', strtotime($flight['date'])) ?> <?= $flight['time'] ?>)
-                                — Свободно: <?= $flight['free_seats'] ?? 0 ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
+                    <input type="text" id="flightSearchInput" placeholder="🔍 Поиск рейса..." onkeyup="filterFlights()">
+                    <div class="flight-select-wrapper">
+                        <select name="flight_id" id="flightSelect" size="5" required>
+                            <?php foreach ($activeFlights as $flight): ?>
+                                <option value="<?= $flight['id'] ?>" data-name="<?= strtolower(htmlspecialchars($flight['name'])) ?>" data-date="<?= $flight['date'] ?>">
+                                    ✈️ <?= htmlspecialchars($flight['name']) ?> 
+                                    (<?= date('d.m.Y', strtotime($flight['date'])) ?> <?= $flight['time'] ?>)
+                                    — Свободно: <?= $flight['free_seats'] ?? 0 ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
                     <?php if (empty($activeFlights)): ?>
-                        <div class="hint error">Нет активных рейсов</div>
+                        <div class="hint error">⚠️ Нет активных рейсов</div>
                     <?php endif; ?>
                 </div>
                 
@@ -377,6 +380,59 @@ function closeCreateRequestModal() {
 document.getElementById('createRequestModal').addEventListener('click', function(e) {
     if (e.target === this) {
         closeCreateRequestModal();
+    }
+});
+
+// ===== МИНИ-ПОИСК РЕЙСОВ =====
+function filterFlights() {
+    const input = document.getElementById('flightSearchInput');
+    const select = document.getElementById('flightSelect');
+    const filter = input.value.toLowerCase();
+    const options = select.options;
+    let hasVisible = false;
+    
+    for (let i = 0; i < options.length; i++) {
+        const option = options[i];
+        const text = option.textContent.toLowerCase();
+        const name = option.dataset.name || '';
+        const date = option.dataset.date || '';
+        
+        if (text.includes(filter) || name.includes(filter) || date.includes(filter)) {
+            option.style.display = '';
+            hasVisible = true;
+        } else {
+            option.style.display = 'none';
+        }
+    }
+    
+    const noResult = document.getElementById('noFlightResult');
+    if (!hasVisible) {
+        if (!noResult) {
+            const msg = document.createElement('div');
+            msg.id = 'noFlightResult';
+            msg.style.cssText = 'padding:15px; text-align:center; color:#888; font-size:0.9rem;';
+            msg.textContent = '📭 Рейсов не найдено';
+            select.parentNode.appendChild(msg);
+        }
+    } else {
+        if (noResult) noResult.remove();
+    }
+}
+
+// Сброс поиска при закрытии модалки
+document.addEventListener('DOMContentLoaded', function() {
+    const modal = document.getElementById('createRequestModal');
+    if (modal) {
+        const observer = new MutationObserver(function() {
+            if (modal.style.display === 'none') {
+                const input = document.getElementById('flightSearchInput');
+                if (input) {
+                    input.value = '';
+                    filterFlights();
+                }
+            }
+        });
+        observer.observe(modal, { attributes: true, attributeFilter: ['style'] });
     }
 });
 </script>

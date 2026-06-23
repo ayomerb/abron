@@ -176,7 +176,6 @@ if ($flightId) {
                 <input type="hidden" name="flight_id" value="<?= $flightId ?>">
                 <div class="form-row">
                     <select name="department_id" required>
-                        <option value="">— Выберите отдел —</option>
                         <?php foreach ($allDepartments as $dept): ?>
                             <?php if ($dept['id'] == $userDeptId)
                                 continue; // ← СКРЫВАЕМ ОТДЕЛ РУКОВОДИТЕЛЯ ?>
@@ -184,13 +183,13 @@ if ($flightId) {
                         <?php endforeach; ?>
                     </select>
                     <input type="number" name="total_seats" placeholder="Количество мест" min="1" max="<?= 88 - $totalSeats ?>" required>
-                    <button type="submit" name="add_department" class="btn">➕ Добавить</button>
+                    <button type="submit" name="add_department" class="btn">Добавить</button>
                 </div>
             </form>
             
             <?php if ($flightDepartments): ?>
                 <div class="create-dept-list">
-                    <h4 style="margin-bottom:10px; color:#555;">📋 Добавленные отделы:</h4>
+                    <h4 style="margin-bottom:10px; color:#555;">Добавленные отделы:</h4>
                     <?php foreach ($flightDepartments as $fd): ?>
                         <?php if ($fd['department_id'] == $userDeptId)
                             continue; // ← СКРЫВАЕМ ОТДЕЛ РУКОВОДИТЕЛЯ ?>
@@ -203,8 +202,8 @@ if ($flightId) {
             <?php endif; ?>
             
             <div class="create-actions">
-                <a href="/public/dashboard.php" class="btn">✅ Завершить создание</a>
-                <a href="/admin/create_flight.php" class="btn btn-secondary">🔄 Начать заново</a>
+                <a href="/public/dashboard.php" class="btn" style="text-decoration:none;">Завершить создание</a>
+                <a href="/admin/create_flight.php" class="btn btn-secondary" style="text-decoration:none;" onclick="return confirm('Вы уверены? Текущий рейс будет удалён!')">Начать заново</a>
             </div>
         </div>
     <?php endif; ?>

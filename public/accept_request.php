@@ -63,8 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assign_seat'])) {
         $result = acceptRequestAndAssignSeat($requestId, $seatId, $userId);
         if ($result['success']) {
             $success = $result['message'];
-            // Перенаправляем через 2 секунды
-            header("Refresh: 2; url=/public/my_requests.php");
+            // Перенаправляем через 5 секунды
+            header("Refresh: 5; url=/public/my_requests.php");
         } else {
             $error = $result['error'];
         }
@@ -109,7 +109,6 @@ function renderSeatForAccept($seatData, $request)
     }
 
     $html = '<div class="' . implode(' ', $classes) . '"';
-    //$html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-status="' . $status . '"';
@@ -126,7 +125,7 @@ function renderSeatForAccept($seatData, $request)
 <div class="container accept-request-container">
     <div class="accept-request-header">
         <div>
-            <h2>✈️ Выбор места для запроса</h2>
+            <h2 style="color: black;">✈️ Выбор места для запроса</h2>
             <div class="request-info">
                 <div class="info-row">
                     <span class="label">Рейс:</span>
@@ -138,7 +137,7 @@ function renderSeatForAccept($seatData, $request)
                 </div>
                 <div class="info-row">
                     <span class="label">Отдел запросившего:</span>
-                    <span class="value highlight">🏢 <?= htmlspecialchars($request['requester_dept_name'] ?? 'Неизвестно') ?></span>
+                    <span class="value highlight"><?= htmlspecialchars($request['requester_dept_name'] ?? 'Неизвестно') ?></span>
                 </div>
                 <div class="info-row">
                     <span class="label">Пассажир:</span>
@@ -146,7 +145,7 @@ function renderSeatForAccept($seatData, $request)
                 </div>
                 <div class="info-row">
                     <span class="label">Причина:</span>
-                    <span class="value">📝 <?= htmlspecialchars($request['reason']) ?></span>
+                    <span class="value"><?= htmlspecialchars($request['reason']) ?></span>
                 </div>
             </div>
         </div>
@@ -158,18 +157,24 @@ function renderSeatForAccept($seatData, $request)
     <?php if ($error): ?>
         <div class="message error"><?= htmlspecialchars($error) ?></div>
         <div class="accept-request-actions">
-            <a href="/public/my_requests.php" class="btn btn-primary">Вернуться к запросам</a>
+            <a href="/public/my_requests.php" class="btn btn-primary" style="display:inline-block; padding:12px 30px;
+            background:linear-gradient(135deg, #667eea, #764ba2);
+            color:white; border:none; border-radius:8px; font-weight:600;
+            font-size:1rem; cursor:pointer; text-decoration:none; transition:all 0.3s;">Вернуться к запросам</a>
         </div>
-    <?php elseif ($success): ?>
-        <div class="message success"><?= htmlspecialchars($success) ?></div>
-        <div class="accept-request-actions">
-            <a href="/public/my_requests.php" class="btn btn-primary">✅ Перейти к запросам</a>
-        </div>
+   <?php elseif ($success): ?>
+    <div class="message success"><?= htmlspecialchars($success) ?></div>
+    <div class="accept-request-actions">
+        <a href="/public/my_requests.php" class="btn btn-primary" style="display:inline-block; padding:12px 30px;
+            background:linear-gradient(135deg, #667eea, #764ba2);
+            color:white; border:none; border-radius:8px; font-weight:600;
+            font-size:1rem; cursor:pointer; text-decoration:none; transition:all 0.3s;">Перейти к запросам</a>
+    </div>
     <?php else: ?>
         <div class="accept-request-info">
-            <p class="hint">💡 Выберите место в <strong>вашем отделе</strong>, чтобы отдать его запросившему.</p>
-            <p class="hint">🟢 Свободные места — кликните для назначения.</p>
-            <p class="hint">🔴 Занятые места — кликните для переназначения пассажира.</p>
+            <p class="hint">Выберите место в <strong>вашем отделе</strong>, чтобы отдать его запросившему.</p>
+            <p class="hint">Свободные места — кликните для назначения.</p>
+            <p class="hint">Занятые места — кликните для переназначения пассажира.</p>
         </div>
         
         <div class="accept-legend">
@@ -224,9 +229,9 @@ function renderSeatForAccept($seatData, $request)
                     <span id="selectedSeatStatus" class="status-label"></span>
                 </div>
                 <div class="confirm-actions">
-                    <button type="button" class="btn btn-secondary" onclick="clearSelection()">✕ Отмена</button>
+                    <button type="button" class="btn btn-secondary" onclick="clearSelection()">Отмена</button>
                     <button type="submit" name="assign_seat" class="btn btn-success" id="confirmBtn">
-                        ✅ Подтвердить назначение
+                        Подтвердить назначение
                     </button>
                 </div>
             </div>
@@ -243,25 +248,15 @@ let selectedSeatStatus = null;
 let selectedOccupant = null;
 
 function selectSeatForAccept(seatId, seatNumber, status, occupant) {
-    // Если уже выбрано это же место — снимаем выбор
     if (selectedSeatId === seatId) {
         clearSelection();
         return;
     }
     
-    // Если место занято — запрашиваем подтверждение
-    if (status === 'booked') {
-        if (!confirm('Место ' + seatNumber + ' занято пассажиром: ' + occupant + '\n\nЗаменить его?')) {
-            return;
-        }
-    }
-    
-    // Снимаем выделение с предыдущего места
     document.querySelectorAll('.accept-seat.selected').forEach(el => {
         el.classList.remove('selected');
     });
     
-    // Выделяем новое место
     const seatEl = document.querySelector(`.accept-seat[data-seat-id="${seatId}"]`);
     if (seatEl) {
         seatEl.classList.add('selected');
@@ -272,17 +267,22 @@ function selectSeatForAccept(seatId, seatNumber, status, occupant) {
     selectedSeatStatus = status;
     selectedOccupant = occupant;
     
-    // Показываем панель подтверждения
     document.getElementById('selectedSeatId').value = seatId;
     document.getElementById('selectedSeatNumber').textContent = seatNumber;
     
     const statusLabel = document.getElementById('selectedSeatStatus');
+    const confirmBtn = document.getElementById('confirmBtn');
+    
     if (status === 'booked') {
-        statusLabel.textContent = '🔴 Занято (будет заменен)';
+        statusLabel.textContent = 'Занято (будет заменен)';
         statusLabel.style.color = '#e53935';
+        confirmBtn.style.background = 'linear-gradient(135deg, #e53935, #b71c1c)';
+        confirmBtn.textContent = 'Подтвердить замену';
     } else {
-        statusLabel.textContent = '🟢 Свободно';
+        statusLabel.textContent = 'Свободно';
         statusLabel.style.color = '#4CAF50';
+        confirmBtn.style.background = 'linear-gradient(135deg, #4CAF50, #2E7D32)';
+        confirmBtn.textContent = 'Подтвердить назначение';
     }
     
     document.getElementById('acceptSeatForm').style.display = 'block';
@@ -301,5 +301,9 @@ function clearSelection() {
     
     document.getElementById('acceptSeatForm').style.display = 'none';
     document.getElementById('selectedSeatId').value = '';
+    
+    const confirmBtn = document.getElementById('confirmBtn');
+    confirmBtn.style.background = 'linear-gradient(135deg, #4CAF50, #2E7D32)';
+    confirmBtn.textContent = 'Подтвердить назначение';
 }
 </script>

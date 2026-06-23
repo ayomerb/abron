@@ -63,7 +63,13 @@ if ($isAdmin) {
 else {
     $userDeptId = $_SESSION['user_department_id'] ?? null;
 
+    // ===== ПАГИНАЦИЯ ДЛЯ ПОЛЬЗОВАТЕЛЯ =====
+    $perPage = 5;
+    $page = isset($_GET['page']) ? (int) $_GET['page'] : 1;
+    $offset = ($page - 1) * $perPage;
+
     if ($userDeptId) {
+        // Ближайшие рейсы (первые 3) - без пагинации
         $stmt = $pdo->prepare("
             SELECT DISTINCT f.*, u.full_name as creator_name, d.name as creator_dept,
                    (SELECT COUNT(*) FROM seats WHERE flight_id = f.id AND department_id = ? AND status = 'free') as dept_free,
@@ -81,10 +87,43 @@ else {
         $stmt->execute([$userDeptId, $userDeptId, $userDeptId]);
         $upcomingFlights = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
+        // ===== ВСЕ РЕЙСЫ С ПАГИНАЦИЕЙ (по 5) =====
         $search = isset($_GET['search']) ? trim($_GET['search']) : '';
         $dateFrom = isset($_GET['date_from']) && !empty($_GET['date_from']) ? $_GET['date_from'] : null;
         $dateTo = isset($_GET['date_to']) && !empty($_GET['date_to']) ? $_GET['date_to'] : null;
 
+        // Считаем общее количество для пагинации
+        $countSql = "
+            SELECT COUNT(DISTINCT f.id) as total
+            FROM flights f
+            JOIN flight_departments fd ON fd.flight_id = f.id
+            WHERE fd.department_id = ?
+              AND (f.date > '$currentDate' OR (f.date = '$currentDate' AND f.time > '$timeThreshold'))
+        ";
+        $countParams = [$userDeptId];
+
+        if ($search) {
+            $countSql .= " AND f.name LIKE ?";
+            $countParams[] = '%' . $search . '%';
+        }
+        if ($dateFrom && $dateTo) {
+            $countSql .= " AND f.date BETWEEN ? AND ?";
+            $countParams[] = $dateFrom;
+            $countParams[] = $dateTo;
+        } elseif ($dateFrom) {
+            $countSql .= " AND f.date >= ?";
+            $countParams[] = $dateFrom;
+        } elseif ($dateTo) {
+            $countSql .= " AND f.date <= ?";
+            $countParams[] = $dateTo;
+        }
+
+        $stmt = $pdo->prepare($countSql);
+        $stmt->execute($countParams);
+        $totalRecords = $stmt->fetch()['total'];
+        $totalPages = ceil($totalRecords / $perPage);
+
+        // Основной запрос с пагинацией
         $sql = "
             SELECT DISTINCT f.*, u.full_name as creator_name, d.name as creator_dept,
                    (SELECT COUNT(*) FROM seats WHERE flight_id = f.id AND department_id = ? AND status = 'free') as dept_free,
@@ -103,7 +142,6 @@ else {
             $sql .= " AND f.name LIKE ?";
             $params[] = '%' . $search . '%';
         }
-
         if ($dateFrom && $dateTo) {
             $sql .= " AND f.date BETWEEN ? AND ?";
             $params[] = $dateFrom;
@@ -116,7 +154,7 @@ else {
             $params[] = $dateTo;
         }
 
-        $sql .= " ORDER BY f.date ASC, f.time ASC";
+        $sql .= " ORDER BY f.date ASC, f.time ASC LIMIT $perPage OFFSET $offset";
 
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
@@ -124,6 +162,8 @@ else {
     } else {
         $upcomingFlights = [];
         $allFlights = [];
+        $totalPages = 0;
+        $page = 1;
     }
 }
 ?>
@@ -188,7 +228,7 @@ else {
                                 </div>
                             </div>
                             <?php if ($isLocked): ?>
-                                <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>&mode=view" class="btn-select";">Просмотр</a>
+                                <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>&mode=view" class="btn-select">Просмотр</a>
                             <?php else: ?>
                                 <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>" class="btn-select">Управлять</a>
                             <?php endif; ?>
@@ -208,7 +248,7 @@ else {
         <!-- ========== ПОЛЬЗОВАТЕЛЬ ========== -->
         <div class="dash-flights-section">
             <div class="dash-section-header">
-                <h3>✈️ Доступные рейсы <span class="badge"><?= count($allFlights ?? []) ?></span></h3>
+                <h3>✈️ Доступные рейсы <span class="badge"><?= $totalRecords ?? 0 ?></span></h3>
             </div>
             
             <div class="dash-flights-list-container">
@@ -225,23 +265,11 @@ else {
                         <label>По:</label>
                         <input type="date" name="date_to" value="<?= htmlspecialchars($_GET['date_to'] ?? '') ?>">
                     </div>
-                    <button type="submit" class="btn-filter">Применить</button>
+                    <button type="submit" class="btn-filter">🔍 Применить</button>
                     <button type="button" class="btn-reset" onclick="dashResetFilter()">✕ Сбросить</button>
                     
                     <?php if (isset($_GET['search']) || isset($_GET['date_from']) || isset($_GET['date_to'])): ?>
-                        <span class="filter-result">Найдено: <strong><?= count($allFlights) ?></strong> 
-                        <?php
-                        $count = count($allFlights);
-                        if ($count % 100 >= 11 && $count % 100 <= 19) {
-                            echo 'рейсов';
-                        } elseif ($count % 10 == 1) {
-                            echo 'рейс';
-                        } elseif ($count % 10 >= 2 && $count % 10 <= 4) {
-                            echo 'рейса';
-                        } else {
-                            echo 'рейсов';
-                        }
-                        ?></span>
+                        <span class="filter-result">Найдено: <strong><?= $totalRecords ?? 0 ?></strong> рейсов</span>
                     <?php endif; ?>
                 </form>
                 
@@ -288,13 +316,75 @@ else {
                                     </div>
                                 </div>
                                 <?php if ($isLocked): ?>
-                                    <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>&mode=view" class="btn-select";">Просмотр</a>
+                                    <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>&mode=view" class="btn-select">Просмотр</a>
                                 <?php else: ?>
                                     <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>" class="btn-select">Выбрать места</a>
                                 <?php endif; ?>
                             </div>
                         <?php endforeach; ?>
                     </div>
+                    
+                    <!-- ===== ПАГИНАЦИЯ ДЛЯ ПОЛЬЗОВАТЕЛЯ ===== -->
+                    <?php if (isset($totalPages) && $totalPages > 1): ?>
+                        <div class="archive-pagination" style="margin-top:15px;">
+                            <span class="pagination-info">
+                                Страница <strong><?= $page ?></strong> из <strong><?= $totalPages ?></strong>
+                                (всего <?= $totalRecords ?> рейсов)
+                            </span>
+                            
+                            <?php if ($page > 1): ?>
+                                <a href="?page=1<?= isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '' ?><?= isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '' ?><?= isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '' ?>">⏮</a>
+                            <?php else: ?>
+                                <span class="disabled">⏮</span>
+                            <?php endif; ?>
+                            
+                            <?php if ($page > 1): ?>
+                                <a href="?page=<?= $page - 1 ?><?= isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '' ?><?= isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '' ?><?= isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '' ?>">◀</a>
+                            <?php else: ?>
+                                <span class="disabled">◀</span>
+                            <?php endif; ?>
+                            
+                            <?php
+                            $startPage = max(1, $page - 2);
+                            $endPage = min($totalPages, $page + 2);
+
+                            if ($startPage > 1) {
+                                echo '<a href="?page=1' . (isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '') . (isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '') . (isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '') . '">1</a>';
+                                if ($startPage > 2)
+                                    echo '<span class="page-gap">…</span>';
+                            }
+
+                            for ($i = $startPage; $i <= $endPage; $i++):
+                                ?>
+                                <?php if ($i == $page): ?>
+                                    <span class="active"><?= $i ?></span>
+                                <?php else: ?>
+                                    <a href="?page=<?= $i ?><?= isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '' ?><?= isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '' ?><?= isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '' ?>"><?= $i ?></a>
+                                <?php endif; ?>
+                            <?php endfor; ?>
+                            
+                            <?php
+                            if ($endPage < $totalPages) {
+                                if ($endPage < $totalPages - 1)
+                                    echo '<span class="page-gap">…</span>';
+                                echo '<a href="?page=' . $totalPages . (isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '') . (isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '') . (isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '') . '">' . $totalPages . '</a>';
+                            }
+                            ?>
+                            
+                            <?php if ($page < $totalPages): ?>
+                                <a href="?page=<?= $page + 1 ?><?= isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '' ?><?= isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '' ?><?= isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '' ?>">▶</a>
+                            <?php else: ?>
+                                <span class="disabled">▶</span>
+                            <?php endif; ?>
+                            
+                            <?php if ($page < $totalPages): ?>
+                                <a href="?page=<?= $totalPages ?><?= isset($_GET['search']) ? '&search=' . urlencode($_GET['search']) : '' ?><?= isset($_GET['date_from']) ? '&date_from=' . urlencode($_GET['date_from']) : '' ?><?= isset($_GET['date_to']) ? '&date_to=' . urlencode($_GET['date_to']) : '' ?>">⏭</a>
+                            <?php else: ?>
+                                <span class="disabled">⏭</span>
+                            <?php endif; ?>
+                        </div>
+                    <?php endif; ?>
+                    
                 <?php else: ?>
                     <div class="dash-empty">
                         <span class="icon">📭</span>

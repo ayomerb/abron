@@ -268,10 +268,25 @@ function getUpcomingFlights($limit = 5)
 function addDepartmentToFlight($flightId, $departmentId, $totalSeats)
 {
     $pdo = getDB();
-    $stmt = $pdo->prepare("INSERT INTO flight_departments (flight_id, department_id, total_seats) VALUES (?, ?, ?)");
-    $stmt->execute([$flightId, $departmentId, $totalSeats]);
-    $fdId = $pdo->lastInsertId();
 
+    // Проверяем, есть ли уже запись
+    $stmt = $pdo->prepare("SELECT id FROM flight_departments WHERE flight_id = ? AND department_id = ?");
+    $stmt->execute([$flightId, $departmentId]);
+    $existing = $stmt->fetch();
+
+    if ($existing) {
+        // Обновляем
+        $stmt = $pdo->prepare("UPDATE flight_departments SET total_seats = ? WHERE flight_id = ? AND department_id = ?");
+        $stmt->execute([$totalSeats, $flightId, $departmentId]);
+    } else {
+        // Создаем
+        $stmt = $pdo->prepare("INSERT INTO flight_departments (flight_id, department_id, total_seats) VALUES (?, ?, ?)");
+        $stmt->execute([$flightId, $departmentId, $totalSeats]);
+    }
+
+    $fdId = $pdo->lastInsertId() ?: $existing['id'];
+
+    // Создаем места
     $seatStmt = $pdo->prepare("INSERT INTO seats (flight_id, department_id, seat_number, status) VALUES (?, ?, ?, 'free')");
     $maxSeat = $pdo->query("SELECT MAX(seat_number) as max FROM seats WHERE flight_id = $flightId")->fetch()['max'] ?? 0;
     for ($i = 1; $i <= $totalSeats; $i++) {

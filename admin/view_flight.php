@@ -86,6 +86,7 @@ if (!$isReadOnly && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assig
             $pdo->beginTransaction();
             $assigned = 0;
 
+            // ===== 1. НАЗНАЧАЕМ МЕСТА =====
             foreach ($selectedSeats as $seatId) {
                 $stmt = $pdo->prepare("UPDATE seats SET department_id = ? WHERE id = ? AND flight_id = ? AND status = 'free'");
                 $stmt->execute([$departmentId, $seatId, $flightId]);
@@ -94,10 +95,32 @@ if (!$isReadOnly && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assig
                 }
             }
 
-            $pdo->commit();
-
             if ($assigned > 0) {
+                // ===== 2. ОБНОВЛЯЕМ flight_departments =====
+                // Проверяем, есть ли уже запись для этого отдела на рейсе
+                $stmt = $pdo->prepare("SELECT id, total_seats FROM flight_departments WHERE flight_id = ? AND department_id = ?");
+                $stmt->execute([$flightId, $departmentId]);
+                $existing = $stmt->fetch();
+
+                // Подсчитываем общее количество мест для этого отдела на рейсе
+                $stmt = $pdo->prepare("SELECT COUNT(*) as count FROM seats WHERE flight_id = ? AND department_id = ?");
+                $stmt->execute([$flightId, $departmentId]);
+                $totalSeats = (int) $stmt->fetch()['count'];
+
+                if ($existing) {
+                    // Обновляем существующую запись
+                    $stmt = $pdo->prepare("UPDATE flight_departments SET total_seats = ? WHERE flight_id = ? AND department_id = ?");
+                    $stmt->execute([$totalSeats, $flightId, $departmentId]);
+                } else {
+                    // Создаем новую запись
+                    $stmt = $pdo->prepare("INSERT INTO flight_departments (flight_id, department_id, total_seats) VALUES (?, ?, ?)");
+                    $stmt->execute([$flightId, $departmentId, $totalSeats]);
+                }
+
+                $pdo->commit();
                 $success = "✅ Успешно назначено $assigned мест отделу!";
+
+                // Обновляем список мест
                 $stmt = $pdo->prepare("
                     SELECT s.*, d.name as dept_name, d.id as dept_id,
                            u.full_name as booked_by_name,
@@ -112,6 +135,7 @@ if (!$isReadOnly && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['assig
                 $stmt->execute([$flightId]);
                 $seats = $stmt->fetchAll(PDO::FETCH_ASSOC);
             } else {
+                $pdo->rollBack();
                 $error = 'Не удалось назначить места (возможно, они уже заняты)';
             }
         } catch (PDOException $e) {
@@ -177,7 +201,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
     }
 
     $html = '<div class="' . implode(' ', $classes) . '"';
-    // $html .= ' title="' . $title . '"';
+    // $html .= ' title="' . $title . '"';  // убираем стандартный title
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-dept-id="' . ($seatData['dept_id'] ?? 'null') . '"';
@@ -213,7 +237,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                     <?= $flightStatus['label'] ?>
                 </span>
                 <?php if ($isReadOnly): ?>
-                    <span class="flight-status status-locked">Только просмотр</span>
+                    <span class="flight-status status-locked">🔒 Только просмотр</span>
                 <?php endif; ?>
             </div>
             <div class="flight-meta">
@@ -226,7 +250,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                 </span>
             </div>
         </div>
-        <a href="manage_flights.php" class="btn-back">Назад</a>
+        <a href="manage_flights.php" class="btn-back">← Назад</a>
     </div>
     
     <?php if ($error): ?>
@@ -274,22 +298,36 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
         <?php endforeach; ?>
     </div>
     
-    <?php if (!$isReadOnly): ?>
-    <div class="view-assign-panel">
-        <span class="info">🪑 Выбрано мест: <strong id="selectedCount">0</strong></span>
-        <span style="color:#888; font-size:0.85rem;">(кликайте по зелёным местам)</span>
-        <form method="POST" id="assignForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
-            <input type="hidden" name="selected_seats" id="selectedSeatsInput" value="">
-            <select name="department_id" id="departmentSelect" required>
-                <option value="">— Выберите отдел —</option>
-                <?php foreach ($departments as $dept): ?>
-                    <option value="<?= $dept['id'] ?>"><?= htmlspecialchars($dept['name']) ?></option>
-                <?php endforeach; ?>
-            </select>
-            <button type="submit" name="assign_seats" class="btn" id="assignBtn" disabled>📌 Назначить</button>
-        </form>
-    </div>
-    <?php endif; ?>
+   <?php if (!$isReadOnly): ?>
+<div class="view-assign-panel">
+    <span class="info">🪑 Выбрано мест: <strong id="selectedCount">0</strong></span>
+    <span style="color:#888; font-size:0.85rem;">(кликайте по зелёным местам)</span>
+    <form method="POST" id="assignForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+        <input type="hidden" name="selected_seats" id="selectedSeatsInput" value="">
+        <select name="department_id" id="departmentSelect" required>
+            <option value="">— Выберите отдел —</option>
+            <?php
+            $stmt = $pdo->prepare("
+                SELECT DISTINCT d.id, d.name 
+                FROM departments d
+                JOIN users u ON u.department_id = d.id
+                WHERE u.role = 'admin'
+            ");
+            $stmt->execute();
+            $adminDepts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $adminDeptIds = array_column($adminDepts, 'id');
+
+            foreach ($departments as $dept):
+                if (in_array($dept['id'], $adminDeptIds))
+                    continue;
+                ?>
+                <option value="<?= $dept['id'] ?>"><?= htmlspecialchars($dept['name']) ?></option>
+            <?php endforeach; ?>
+        </select>
+        <button type="submit" name="assign_seats" class="btn" id="assignBtn" disabled>📌 Назначить</button>
+    </form>
+</div>
+<?php endif; ?>
     
     <div class="view-legend">
         <span class="view-legend-item"><span class="dot free"></span> Свободно</span>

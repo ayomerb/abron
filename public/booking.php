@@ -248,6 +248,9 @@ if (!$flightId) {
     ");
     $stmt->execute([$userDeptId, $currentDate, $currentDate, $timeThreshold]);
     $flights = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+    // ===== ОПРЕДЕЛЯЕМ БЛИЖАЙШИЙ РЕЙС =====
+    $nearestFlightId = !empty($flights) ? $flights[0]['id'] : null;
     ?>
     <div class="booking-flight-select">
         <h2>✈️ Выберите рейс</h2>
@@ -258,12 +261,16 @@ if (!$flightId) {
                 <?php foreach ($flights as $flight):
                     $flightStatus = getFlightStatus($flight['date'], $flight['time']);
                     $isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
+                    $isNearest = ($flight['id'] === $nearestFlightId);
                     ?>
                     <div class="booking-flight-item">
                         <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
                         <span>✈️ <?= htmlspecialchars($flight['name']) ?></span>
                         <span class="flight-status <?= $flightStatus['class'] ?>">
                             <?= $flightStatus['label'] ?>
+                            <?php if ($isNearest): ?>
+                                <span class="badge-upcoming">Ближайший</span>
+                            <?php endif; ?>
                         </span>
                         <?php if ($isLocked): ?>
                             <a href="/public/booking.php?flight_id=<?= $flight['id'] ?>&mode=view" class="btn" style="background:#888;">👁️ Просмотр</a>
@@ -290,24 +297,46 @@ if (!$flight) {
 $flightStatus = getFlightStatus($flight['date'], $flight['time']);
 $isLocked = ($flightStatus['status'] === 'locked' || $flightStatus['status'] === 'completed');
 $isViewMode = isset($_GET['mode']) && $_GET['mode'] === 'view';
-$canBook = !$isLocked && !$isViewMode;
 
+// Если рейс заблокирован или режим просмотра - отключаем все действия
 if ($isLocked || $isViewMode) {
+    $canBook = false;
+    $isReadOnly = true;
+} else {
+    $canBook = true;
+    $isReadOnly = false;
+}
+
+// ===== ПОЛУЧАЕМ СПИСОК БЛИЖАЙШИХ РЕЙСОВ (как в dashboard) =====
+$pdo = getDB();
+$currentDate = getLocalDate();
+$timeThreshold = getLocalTimeThreshold(10);
+
+$stmt = $pdo->prepare("
+    SELECT f.id 
+    FROM flights f
+    JOIN flight_departments fd ON fd.flight_id = f.id
+    WHERE fd.department_id = ?
+      AND (f.date > ? OR (f.date = ? AND f.time > ?))
+    ORDER BY f.date ASC, f.time ASC
+    LIMIT 3
+");
+$stmt->execute([$userDeptId, $currentDate, $currentDate, $timeThreshold]);
+$upcomingFlights = $stmt->fetchAll(PDO::FETCH_COLUMN);
+
+$isUpcoming = in_array($flightId, $upcomingFlights);
+
+// Если рейс заблокирован, но это не режим просмотра - показываем баннер с кнопкой просмотра
+if ($isLocked && !$isViewMode) {
     ?>
     <div class="container">
         <div class="booking-card" style="max-width:500px; margin:40px auto; background:white; padding:40px; border-radius:16px; text-align:center; box-shadow:0 4px 20px rgba(0,0,0,0.08);">
             <div class="icon" style="font-size:3rem; display:block; margin-bottom:15px;">🔒</div>
             <h2 style="color:#333; margin-bottom:10px;">Рейс заблокирован</h2>
-            <p style="color:#888; margin-bottom:20px;">
-                <?php if ($isLocked): ?>
-                    До вылета осталось менее 2 часов. Изменения невозможны.
-                <?php else: ?>
-                    Режим просмотра. Изменения невозможны.
-                <?php endif; ?>
-            </p>
+            <p style="color:#888; margin-bottom:20px;">До вылета осталось менее 2 часов. Изменения невозможны.</p>
             <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
                 <a href="/public/dashboard.php" class="btn" style="background:#667eea; color:white; padding:10px 30px; border-radius:8px; text-decoration:none;">Вернуться в кабинет</a>
-                <a href="/public/booking.php" class="btn" style="background:#888; color:white; padding:10px 30px; border-radius:8px; text-decoration:none;">← К списку рейсов</a>
+                <a href="/public/booking.php?flight_id=<?= $flightId ?>&mode=view" class="btn" style="background:#888; color:white; padding:10px 30px; border-radius:8px; text-decoration:none;">👁️ Просмотр мест</a>
             </div>
         </div>
     </div>
@@ -396,21 +425,21 @@ try {
 if (isset($_GET['success'])) {
     $msg = $_GET['success'];
     if ($msg === 'booked')
-        $success = '✅ Места успешно забронированы!';
+        $success = 'Места успешно забронированы!';
     elseif ($msg === 'released')
-        $success = '🔓 Места переданы в общий отдел!';
+        $success = 'Места переданы в общий отдел!';
     elseif ($msg === 'updated')
-        $success = '✅ Данные обновлены!';
+        $success = 'Данные обновлены!';
     elseif ($msg === 'freed')
-        $success = '✅ Место освобождено!';
+        $success = 'Место освобождено!';
     elseif ($msg === 'cancelled')
-        $success = '✅ Все ваши места отменены!';
+        $success = 'Все ваши места отменены!';
 }
 
 // ============================================
 // ФУНКЦИЯ ОТРИСОВКИ МЕСТА
 // ============================================
-function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
+function renderSeat($seatData, $userId, $userDeptId, $canBook = true, $isReadOnly = false)
 {
     if (!$seatData) {
         return '<div class="booking-seat disabled">?</div>';
@@ -452,12 +481,12 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
     } elseif ($isFreeInMyDept) {
         $classes[] = 'free-my';
         $title .= ' - Свободно (ваш отдел)';
-        if ($canBook)
+        if ($canBook && !$isReadOnly)
             $canSelect = true;
     } elseif ($isFreeCommon) {
         $classes[] = 'free-common';
         $title .= ' - Свободно (общий отдел)';
-        if ($canBook)
+        if ($canBook && !$isReadOnly)
             $canSelect = true;
     } elseif ($status === 'free' && !$isUserDept && !$isCommonDept) {
         $classes[] = 'free-other';
@@ -467,9 +496,14 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
         $title .= ' - Недоступно';
     }
 
+    // Если режим только чтения - добавляем класс и отключаем все действия
+    if ($isReadOnly) {
+        $classes[] = 'readonly';
+        $canSelect = false;
+    }
+
     // ===== ФОРМИРУЕМ HTML =====
     $html = '<div class="' . implode(' ', $classes) . '"';
-    //$html .= ' title="' . $title . '"';
     $html .= ' data-seat-id="' . $seatId . '"';
     $html .= ' data-seat-number="' . $seatNumber . '"';
     $html .= ' data-dept-id="' . $deptId . '"';
@@ -481,7 +515,7 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
     $html .= ' data-is-free-my="' . ($isFreeInMyDept ? '1' : '0') . '"';
     $html .= ' data-is-common="' . ($isFreeCommon ? '1' : '0') . '"';
 
-    if ($isBookedByMe) {
+    if ($isBookedByMe && !$isReadOnly) {
         $html .= ' onclick="bookingOpenEditPanel(' . $seatId . ', ' . $seatNumber . ', \'' . addslashes($occupantName) . '\', \'' . addslashes($occupantEmployeeId) . '\', \'' . addslashes($deptName) . '\')"';
     }
 
@@ -511,6 +545,9 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
                 <span class="flight-status <?= $flightStatus['class'] ?>">
                     <?= $flightStatus['label'] ?>
                 </span>
+                <?php if ($isUpcoming): ?>
+                    <span class="badge-upcoming">Ближайший</span>
+                <?php endif; ?>
             </div>
             <div class="dept-info">Ваш отдел: <strong><?= htmlspecialchars($userDeptName ?: 'Не назначен') ?></strong></div>
             <div>
@@ -526,6 +563,12 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
     <?php endif; ?>
     <?php if ($success): ?>
         <div class="booking-message success"><?= htmlspecialchars($success) ?></div>
+    <?php endif; ?>
+    
+    <?php if ($isReadOnly): ?>
+        <div class="booking-message warning" style="background:#fff3cd; color:#856404; border:1px solid #ffc107; padding:12px 20px; border-radius:8px; margin-bottom:15px;">
+            🔒 Режим просмотра. Изменения невозможны.
+        </div>
     <?php endif; ?>
     
     <div class="booking-dept-stats">
@@ -572,7 +615,7 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeats) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeat($seatData, $userId, $userDeptId, $canBook);
+                    echo renderSeat($seatData, $userId, $userDeptId, $canBook, $isReadOnly);
                 }
             }
             echo '</div>';
@@ -582,7 +625,7 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeats) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeat($seatData, $userId, $userDeptId, $canBook);
+                    echo renderSeat($seatData, $userId, $userDeptId, $canBook, $isReadOnly);
                 }
             }
             echo '</div>';
@@ -593,17 +636,17 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
     </div>
     
     <div class="booking-action-buttons">
-        <?php if (count($userBooked) > 0): ?>
-            <form method="POST" onsubmit="return confirm('Отменить бронирование всех ваших мест?')">
-                <button type="submit" name="release_all" class="btn btn-danger">🗑️ Отменить все мои места (<?= count($userBooked) ?>)</button>
+        <?php if (count($userBooked) > 0 && !$isReadOnly): ?>
+            <form method="POST" style="display:inline;">
+                <button type="submit" name="release_all" class="btn btn-danger" style="padding:10px 25px; border:none; border-radius:10px; font-weight:600; font-size:1rem; cursor:pointer; transition:all 0.2s ease; text-decoration:none; display:inline-block; background:#e53935; color:white;">Отменить все мои места (<?= count($userBooked) ?>)</button>
             </form>
         <?php endif; ?>
-        <a href="/public/dashboard.php" class="btn btn-primary">✅ Завершить</a>
+        <a href="/public/dashboard.php" class="btn btn-primary" style="padding:10px 25px; border:none; border-radius:10px; font-weight:600; font-size:1rem; cursor:pointer; transition:all 0.2s ease; text-decoration:none; display:inline-block; background:linear-gradient(135deg, #667eea, #764ba2); color:white;">Завершить</a>
     </div>
 </div>
 
 <!-- КОРЗИНА -->
-<div class="booking-cart" id="cart">
+<div class="booking-cart" id="cart" <?= $isReadOnly ? 'style="display:none !important;"' : '' ?>>
     <span class="cart-icon" id="cartIcon">🛒</span>
     <div class="cart-info">
         <span>Выбрано: <span class="count" id="cartCount">0</span></span>
@@ -645,8 +688,8 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true)
         <input type="text" name="edit_employee_id" id="editEmployeeId" placeholder="Табельный номер" required>
         
         <div class="btn-group">
-            <button type="submit" name="update_occupant" class="btn btn-save">💾 Сохранить изменения</button>
-            <button type="submit" name="release_seat" class="btn btn-release" onclick="return confirm('Освободить это место?')">🗑️ Освободить место</button>
+            <button type="submit" name="update_occupant" class="btn btn-save">Сохранить изменения</button>
+            <button type="submit" name="release_seat" class="btn btn-release">Освободить место</button>
             <button type="button" class="btn btn-cancel" onclick="bookingCloseEditPanel()">Отмена</button>
         </div>
     </form>

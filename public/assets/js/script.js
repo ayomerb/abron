@@ -316,11 +316,11 @@ function bookingClearSelection() {
 
 function bookingCloseCart() {
     if (bookingSelectedSeats.length > 0 || bookingSelectedReleaseSeats.length > 0) {
-        if (!confirm('Очистить выбор?')) return;
         bookingClearSelection();
     }
     if (bookingCart) bookingCart.classList.remove('show');
 }
+
 
 document.addEventListener('DOMContentLoaded', function () {
     const bookingForm = document.getElementById('bookingForm');
@@ -348,7 +348,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
                     if (!name || !empId) {
                         e.preventDefault();
-                        alert('Введите ФИО и табельный номер сотрудника');
+                        showBookingError('Введите ФИО и табельный номер сотрудника');
                         return;
                     }
 
