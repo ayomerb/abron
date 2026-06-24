@@ -566,8 +566,8 @@ function renderSeat($seatData, $userId, $userDeptId, $canBook = true, $isReadOnl
     <?php endif; ?>
     
     <?php if ($isReadOnly): ?>
-        <div class="booking-message warning" style="background:#fff3cd; color:#856404; border:1px solid #ffc107; padding:12px 20px; border-radius:8px; margin-bottom:15px;">
-            🔒 Режим просмотра. Изменения невозможны.
+        <div class="booking-message warning">
+            Режим просмотра. Изменения невозможны.
         </div>
     <?php endif; ?>
     

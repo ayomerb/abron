@@ -114,7 +114,7 @@ $flights = $stmt->fetchAll(PDO::FETCH_ASSOC);
     <p class="subtitle">Активные рейсы</p>
     
     <div class="manage-filter-section">
-        <form method="GET" id="filterForm" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%;">
+        <form method="GET" id="filterForm" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%; justify-content: space-between;">
             <input type="hidden" name="page" value="1">
             <div class="filter-group">
                 <label>🔍 Поиск:</label>

@@ -743,7 +743,7 @@ body {
     background: white;
     padding: 15px 20px;
     border-radius: 12px;
-    margin-bottom: 20px;
+    margin-bottom: 15px;
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -904,9 +904,15 @@ body {
     color: #155724;
 }
 
-.status-locked {
+.status-locked{
     background: #FFF000;
-    color: #856404;
+    color: black;
+    animation: pulse-lock 1.5s ease-in-out infinite;
+}
+
+.status-lockeds{
+    background: #FF9800;
+    color: black;
     animation: pulse-lock 1.5s ease-in-out infinite;
 }
 
@@ -921,7 +927,7 @@ body {
     }
 
     50% {
-        opacity: 0.6;
+        opacity: 0.7;
     }
 }
 
@@ -1498,6 +1504,18 @@ body {
         border: 1px solid #c3e6cb;
     }
 
+    .booking-message.warning{
+        background:#fff3cd;
+        color:#856404;
+        border:1px solid #ffc107;
+        padding:12px 20px;
+        border-radius:8px;
+        display: block;        /* ← вместо inline-block */
+        width: 100%;           /* ← на всю ширину */
+        box-sizing: border-box; /* ← чтобы padding не вылезал */
+        text-align: center;    /* ← текст по центру (опционально) */
+    }
+
 @keyframes fadeIn {
     0% {
         opacity: 0;
@@ -1993,7 +2011,7 @@ body {
         border: none;
         border-radius: 8px;
         font-weight: 600;
-        font-size: 0.85rem;
+        font-size: 1rem;
         cursor: pointer;
         transition: all 0.3s;
     }
@@ -2311,7 +2329,7 @@ body {
         border: none;
         border-radius: 8px;
         font-weight: 600;
-        font-size: 0.85rem;
+        font-size: 1rem;
         cursor: pointer;
         transition: all 0.3s;
     }
@@ -2447,6 +2465,10 @@ body {
     max-width: 700px;
     margin: 0 auto;
 }
+        .create-admin-container h2{
+        position: relative;
+        top: -4px;
+    }
 
 .create-admin-card {
     background: white;
@@ -3131,6 +3153,15 @@ body {
         background: #d4edda;
         color: #155724;
         border: 1px solid #c3e6cb;
+    }
+    
+    .view-message.warning {
+        background:#fff3cd;
+        color:#856404;
+        border:1px solid #ffc107;
+        padding:12px 20px;
+        border-radius:8px;
+        margin-bottom:15px;
     }
 
 /* ============================================

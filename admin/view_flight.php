@@ -237,7 +237,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                     <?= $flightStatus['label'] ?>
                 </span>
                 <?php if ($isReadOnly): ?>
-                    <span class="flight-status status-locked">🔒 Только просмотр</span>
+                    <span class="flight-status status-lockeds">Только просмотр</span>
                 <?php endif; ?>
             </div>
             <div class="flight-meta">
@@ -261,8 +261,8 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
     <?php endif; ?>
     
     <?php if ($isLocked): ?>
-        <div class="view-message warning" style="background:#fff3cd; color:#856404; border:1px solid #ffc107; padding:12px 20px; border-radius:8px; margin-bottom:15px;">
-            🔒 Рейс заблокирован для редактирования. До вылета осталось менее 2 часов.
+        <div class="view-message warning">
+            Рейс заблокирован для редактирования. До вылета осталось менее 2 часов.
         </div>
     <?php endif; ?>
     

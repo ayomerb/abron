@@ -1,15 +1,13 @@
 <?php
-// ===== ПОДКЛЮЧАЕМ ЯДРО =====
 require_once __DIR__ . '/../app/autoload.php';
 require_once __DIR__ . '/../app/Helpers/functions.php';
 require_once __DIR__ . '/../config/config.php';
 
 session_start();
 
-// Очищаем все данные сессии
 $_SESSION = array();
 
-// Удаляем cookie сессии
+// пїЅпїЅпїЅпїЅпїЅпїЅпїЅ cookie пїЅпїЅпїЅпїЅпїЅпїЅ
 if (ini_get("session.use_cookies")) {
     $params = session_get_cookie_params();
     setcookie(
@@ -23,10 +21,8 @@ if (ini_get("session.use_cookies")) {
     );
 }
 
-// Уничтожаем сессию
 session_destroy();
 
-// Перенаправляем на страницу входа
 header('Location: /public/login.php');
 exit;
 ?>
