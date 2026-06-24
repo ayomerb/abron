@@ -1,7 +1,7 @@
 <?php
 session_start();
 
-if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'admin') {
+if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'manager') {
     die('Доступ запрещён. Только для администратора.');
 }
 
@@ -82,8 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
         <?php endif; ?>
         
         <div class="clean-form">
-            <p class="warning">⚠️ ВНИМАНИЕ! Это действие удалит ВСЕ рейсы, места и бронирования.</p>
-            <p style="color:#888; font-size:0.9rem; margin:5px 0;">✅ Пользователи и отделы будут сохранены.</p>
+            <p class="warning">ВНИМАНИЕ! Это действие удалит ВСЕ рейсы, места и бронирования.</p>
+            <p style="color:#888; font-size:0.9rem; margin:5px 0;">Пользователи и отделы будут сохранены.</p>
             
             <form method="POST" onsubmit="return viewdbConfirmClean()">
                 <label>
@@ -92,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
                 </label>
                 <br>
                 <button type="submit" name="clean_database" class="btn-danger" id="cleanBtn" disabled>
-                    🗑️ Очистить базу данных
+                    Очистить базу данных
                 </button>
             </form>
         </div>
@@ -112,20 +112,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
 
     <!-- ===== ПОИСК ===== -->
     <?php if ($currentTable && in_array($currentTable, $tables)): ?>
-        <div class="viewdb-search" style="display:flex; gap:10px; margin:15px 0; padding:15px 20px; background:rgba(255,255,255,0.05); border-radius:12px; align-items:center; flex-wrap:wrap;">
+        <div class="viewdb-search" style="display:flex; gap:10px; margin:15px 0; padding:15px 20px; background:rgba(255,255,255,0.05); 
+        border-radius:12px; align-items:center; flex-wrap:wrap;">
             <form method="GET" style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; width:100%;">
                 <input type="hidden" name="table" value="<?= htmlspecialchars($currentTable) ?>">
                 <input type="hidden" name="page" value="1">
-                <input type="text" name="search" placeholder="🔍 Поиск по всем полям" 
+                <input type="text" name="search" placeholder="Поиск по всем полям" 
                        value="<?= htmlspecialchars($searchQuery) ?>"
-                       style="flex:1; min-width:200px; padding:10px 16px; border:2px solid #2a3a5a; border-radius:8px; background:#1a2a3a; color:#e0e6f0; font-size:0.95rem; transition:border-color 0.3s;">
-                <button type="submit" style="padding:10px 24px; background:linear-gradient(135deg, #667eea, #764ba2); color:#fff; border:none; border-radius:8px; font-weight:600; cursor:pointer; transition:all 0.2s;">
-                    🔍 Найти
+                       style="flex:1; min-width:200px; padding:10px 16px; border:2px solid #2a3a5a; border-radius:8px;
+                       background:#1a2a3a; color:#e0e6f0; font-size:1rem; transition:border-color 0.3s;">
+                <button type="submit" class="btn-search" style="padding:12px 28px; background:linear-gradient(135deg, #667eea, #764ba2); color:#fff; border:none; border-radius:8px; font-weight:600; font-size:1rem; cursor:pointer; transition:all 0.3s ease;">
+                    Найти
                 </button>
                 <?php if (!empty($searchQuery)): ?>
                     <a href="?table=<?= urlencode($currentTable) ?>&page=1#table-content" 
-                       style="padding:10px 20px; background:#e53935; color:#fff; border-radius:8px; text-decoration:none; font-weight:600; transition:all 0.2s;">
-                        ✕ Сбросить
+                       class="btn-reset" style="padding:10px 28px; background:#e53935; color:#fff; border-radius:8px; text-decoration:none; font-weight:600; font-size:1rem; transition:all 0.3s ease;">
+                        Сбросить
                     </a>
                 <?php endif; ?>
             </form>
@@ -225,7 +227,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
                             , страница <?= $currentPage ?> из <?= $totalPages ?>)
                         </span>
                     </span>
-                    <span class="arrow">▼</span>
                 </h2>
                 
                 <div class="viewdb-table-content">
@@ -255,7 +256,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['clean_database'])) {
                                                         echo htmlspecialchars($value);
                                                     }
                                                 } elseif ($col === 'role') {
-                                                    if ($value === 'admin') {
+                                                    if ($value === 'manager') {
                                                         echo '<span class="badge badge-purple">Админ</span>';
                                                     } else {
                                                         echo '<span class="badge badge-blue">Пользователь</span>';

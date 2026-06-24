@@ -23,15 +23,15 @@ if (!isLoggedIn()) {
 }
 
 $userLogin = $_SESSION['user_login'];
-$isAdmin = isAdmin();
+$isManager = isManager();
 $userId = $_SESSION['user_id'];
 $pdo = getDB();
 
 $currentDate = getLocalDate();
 $timeThreshold = getLocalTimeThreshold(10);
 
-// ===== ДЛЯ АДМИНИСТРАТОРА (С ФИЛЬТРОМ ПО ОТДЕЛУ) =====
-if ($isAdmin) {
+// ===== ДЛЯ РУКОВОДИТЕЛЯ =====
+if ($isManager) {
     $userDeptId = $_SESSION['user_department_id'] ?? null;
 
     if ($userDeptId) {
@@ -169,26 +169,26 @@ else {
 ?>
 
 <div class="container dash-container">
-    <?php if ($isAdmin): ?>
+    <?php if ($isManager): ?>
         <!-- ========== РУКОВОДИТЕЛЬ ========== -->
-        <div class="dash-admin-panel">
+        <div class="dash-manager-panel">
             <div class="dash-card">
                 <div class="icon">✈️</div>
                 <h3>Создать рейс</h3>
                 <p>Зарегистрируйте новый рейс с отделами и местами</p>
-                <a href="/admin/create_flight.php" class="btn">Создать рейс</a>
+                <a href="/manager/create_flight.php" class="btn">Создать рейс</a>
             </div>
             <div class="dash-card">
                 <div class="icon">📋</div>
                 <h3>Управление рейсами</h3>
                 <p>Просмотр и управление всеми созданными рейсами</p>
-                <a href="/admin/manage_flights.php" class="btn btn-secondary">Перейти</a>
+                <a href="/manager/manage_flights.php" class="btn btn-secondary">Перейти</a>
             </div>
             <div class="dash-card" style="grid-column: 1 / -1;">
                 <div class="icon">📦</div>
                 <h3>Архив рейсов</h3>
                 <p>Просмотр всех рейсов с полной историей</p>
-                <a href="/admin/archived_flights.php" class="btn btn-secondary">Перейти</a>
+                <a href="/manager/archived_flights.php" class="btn btn-secondary">Перейти</a>
             </div>
         </div>
         
@@ -228,9 +228,9 @@ else {
                                 </div>
                             </div>
                             <?php if ($isLocked): ?>
-                                <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>&mode=view" class="btn-select">Просмотр</a>
+                                <a href="/manager/view_flight.php?id=<?= $flight['id'] ?>&mode=view" class="btn-select">Просмотр</a>
                             <?php else: ?>
-                                <a href="/admin/view_flight.php?id=<?= $flight['id'] ?>" class="btn-select">Управлять</a>
+                                <a href="/manager/view_flight.php?id=<?= $flight['id'] ?>" class="btn-select">Управлять</a>
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
@@ -239,7 +239,7 @@ else {
                 <div class="dash-empty">
                     <span class="icon">📭</span>
                     <p>Нет ближайших рейсов</p>
-                    <a href="/admin/create_flight.php" class="btn" style="display:inline-block; margin-top:10px;">➕ Создать рейс</a>
+                    <a href="/manager/create_flight.php" class="btn" style="display:inline-block; margin-top:10px;">➕ Создать рейс</a>
                 </div>
             <?php endif; ?>
         </div>
@@ -250,6 +250,8 @@ else {
             <div class="dash-section-header">
                 <h3>✈️ Доступные рейсы <span class="badge"><?= $totalRecords ?? 0 ?></span></h3>
             </div>
+            
+            <div class="dash-flights-list-container">
                 <form method="GET" class="dash-filter-section" id="filterForm">
                     <div class="filter-group">
                         <label>🔍 Поиск:</label>

@@ -10,7 +10,7 @@ require_once __DIR__ . '/../config/config.php';
 // ===== ПОДКЛЮЧАЕМ ШАПКУ =====
 require_once __DIR__ . '/../views/layouts/header.php';
 
-if (!isLoggedIn() || !isAdmin()) {
+if (!isLoggedIn() || !isManager()) {
     header('Location: /public/login.php');
     exit;
 }
@@ -144,7 +144,7 @@ function buildPaginationUrl($page)
     <p class="subtitle">Все рейсы с полной историей изменений</p>
     
     <div class="archive-filter-section">
-        <form method="GET" id="filterForm" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%; justify-content: space-between;">
+        <form method="GET" id="filterForm" style="display:flex; flex-wrap:wrap; gap:12px; align-items:center; width:100%;">
             <input type="hidden" name="page" value="1">
             <div class="filter-group">
                 <label>🔍 Поиск:</label>

@@ -15,7 +15,7 @@ $pageTitle = $pageTitle ?? '✈️ Система бронирования';
 // ===== ПОКАЗЫВАЕМ ФИО ВМЕСТО ЛОГИНА =====
 $userFullName = $_SESSION['user_full_name'] ?? $_SESSION['user_login'] ?? 'Гость';
 $userDeptName = $_SESSION['user_department_name'] ?? null;
-$isAdmin = isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin';
+$isManager = isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'manager';
 $isLoggedIn = isset($_SESSION['user_id']);
 
 $currentPage = basename($_SERVER['PHP_SELF']);
@@ -23,12 +23,12 @@ $currentDir = basename(dirname($_SERVER['PHP_SELF']));
 
 // ===== БАЗОВЫЕ ПУТИ =====
 $publicUrl = '/public';
-$adminUrl = '/admin';
+$managerUrl = '/manager';
 
 // ===== КОЛИЧЕСТВО УВЕДОМЛЕНИЙ (ДЛЯ ПОЛЬЗОВАТЕЛЕЙ) =====
 $unreadCount = 0;
 $hasActiveRequests = false;
-if ($isLoggedIn && !$isAdmin) {
+if ($isLoggedIn && !$isManager) {
     $userId = (int) $_SESSION['user_id'];
     $unreadCount = getUnreadNotificationsCount($userId);
     $hasActiveRequests = hasActiveRequestsForUser($userId);
@@ -51,11 +51,11 @@ if ($isLoggedIn && !$isAdmin) {
             
             <nav class="main-nav">
                 <?php if ($isLoggedIn): ?>
-                    <?php if ($isAdmin): ?>
+                    <?php if ($isManager): ?>
                         <a href="<?= $publicUrl ?>/dashboard.php" class="<?= $currentPage === 'dashboard.php' ? 'active' : '' ?>">Главная</a>
-                        <a href="<?= $adminUrl ?>/create_flight.php" class="<?= ($currentPage === 'create_flight.php' && $currentDir === 'admin') ? 'active' : '' ?>">Создать рейс</a>
-                        <a href="<?= $adminUrl ?>/manage_flights.php" class="<?= ($currentPage === 'manage_flights.php' && $currentDir === 'admin') ? 'active' : '' ?>">Управление</a>
-                        <a href="<?= $adminUrl ?>/archived_flights.php" class="<?= ($currentPage === 'archived_flights.php' && $currentDir === 'admin') ? 'active' : '' ?>">Архив</a>
+                        <a href="<?= $managerUrl ?>/create_flight.php" class="<?= ($currentPage === 'create_flight.php' && $currentDir === 'manager') ? 'active' : '' ?>">Создать рейс</a>
+                        <a href="<?= $managerUrl ?>/manage_flights.php" class="<?= ($currentPage === 'manage_flights.php' && $currentDir === 'manager') ? 'active' : '' ?>">Управление</a>
+                        <a href="<?= $managerUrl ?>/archived_flights.php" class="<?= ($currentPage === 'archived_flights.php' && $currentDir === 'manager') ? 'active' : '' ?>">Архив</a>
                         <a href="<?= $publicUrl ?>/profile.php" class="<?= $currentPage === 'profile.php' ? 'active' : '' ?>">Личный кабинет</a>
                         <a href="<?= $publicUrl ?>/logout.php" class="logout-btn">Выйти</a>
                     <?php else: ?>
@@ -72,7 +72,7 @@ if ($isLoggedIn && !$isAdmin) {
             
             <?php if ($isLoggedIn): ?>
                 <div class="user-info">
-                    <?php if (!$isAdmin): ?>
+                    <?php if (!$isManager): ?>
     <!-- ===== УВЕДОМЛЕНИЯ ДЛЯ ПОЛЬЗОВАТЕЛЯ ===== -->
     <div class="notification-container">
         <div class="notification-bell <?= ($unreadCount > 0 || $hasActiveRequests) ? 'has-notifications' : '' ?>" 

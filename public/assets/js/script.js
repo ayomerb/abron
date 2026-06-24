@@ -4,7 +4,7 @@
 
 document.addEventListener('DOMContentLoaded', function () {
     // Анимация появления элементов
-    const cards = document.querySelectorAll('.dashboard-card, .admin-card, .flight-item, .dept-card');
+    const cards = document.querySelectorAll('.dashboard-card, .manager-card, .flight-item, .dept-card');
     cards.forEach((card, index) => {
         card.style.opacity = '0';
         card.style.transform = 'translateY(20px)';
@@ -106,7 +106,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     if (roleSelect) {
         roleSelect.addEventListener('change', function () {
-            if (this.value === 'admin') {
+            if (this.value === 'manager') {
                 deptSection.classList.add('hidden');
                 deptSelect.removeAttribute('required');
                 deptSelect.value = '';
@@ -122,25 +122,25 @@ function toggleDepartmentFields() {
     const roleSelect = document.getElementById('roleSelect');
     const deptSection = document.getElementById('departmentSection');
     const deptSelect = document.getElementById('departmentSelect');
-    const adminDeptSection = document.getElementById('adminDepartmentSection');
+    const managerDeptSection = document.getElementById('managerDepartmentSection');
     const newDeptInput = document.getElementById('newDepartmentName');
 
     if (!roleSelect) return;
 
-    if (roleSelect.value === 'admin') {
+    if (roleSelect.value === 'manager') {
         // Руководитель: скрываем список, показываем поле ввода
         if (deptSection) deptSection.style.display = 'none';
         if (deptSelect) deptSelect.removeAttribute('required');
         if (deptSelect) deptSelect.value = '';
 
-        if (adminDeptSection) adminDeptSection.style.display = 'block';
+        if (managerDeptSection) managerDeptSection.style.display = 'block';
         if (newDeptInput) newDeptInput.setAttribute('required', 'required');
     } else {
         // Пользователь: показываем список, скрываем поле ввода
         if (deptSection) deptSection.style.display = 'block';
         if (deptSelect) deptSelect.setAttribute('required', 'required');
 
-        if (adminDeptSection) adminDeptSection.style.display = 'none';
+        if (managerDeptSection) managerDeptSection.style.display = 'none';
         if (newDeptInput) newDeptInput.removeAttribute('required');
         if (newDeptInput) newDeptInput.value = '';
     }
@@ -451,7 +451,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 
 // ============================================
-// АРХИВ РЕЙСОВ (admin/archived_flights.php)
+// АРХИВ РЕЙСОВ (manager/archived_flights.php)
 // ============================================
 function archiveDeleteArchived(flightId) {
     if (confirm('Вы уверены, что хотите удалить этот рейс из архива?')) {
@@ -470,7 +470,7 @@ function archiveResetFilter() {
 
 
 // ============================================
-// УПРАВЛЕНИЕ РЕЙСАМИ (admin/manage_flights.php)
+// УПРАВЛЕНИЕ РЕЙСАМИ (manager/manage_flights.php)
 // ============================================
 function manageDeleteFlight(flightId) {
     if (confirm('Вы уверены, что хотите удалить этот рейс? Все связанные данные будут удалены!')) {
@@ -488,7 +488,7 @@ function manageResetFilter() {
 
 
 // ============================================
-// ПРОСМОТР РЕЙСА (admin/view_flight.php)
+// ПРОСМОТР РЕЙСА (manager/view_flight.php)
 // ============================================
 let viewSelectedSeats = [];
 let viewHighlightedDeptId = null;
@@ -583,7 +583,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
 
 // ============================================
-// ПРОСМОТР АРХИВНОГО РЕЙСА (admin/view_archived.php)
+// ПРОСМОТР АРХИВНОГО РЕЙСА (manager/view_archived.php)
 // ============================================
 let archivedViewHighlightedDeptId = null;
 let archivedViewTooltipElement = null;

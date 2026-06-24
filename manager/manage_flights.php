@@ -10,7 +10,7 @@ require_once __DIR__ . '/../config/config.php';
 // ===== ПОДКЛЮЧАЕМ ШАПКУ =====
 require_once __DIR__ . '/../views/layouts/header.php';
 
-if (!isLoggedIn() || !isAdmin()) {
+if (!isLoggedIn() || !isManager()) {
     header('Location: /public/login.php');
     exit;
 }

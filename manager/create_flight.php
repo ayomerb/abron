@@ -13,7 +13,7 @@ $pageTitle = 'Создание рейса';
 // ===== ПОДКЛЮЧАЕМ ШАПКУ =====
 require_once __DIR__ . '/../views/layouts/header.php';
 
-if (!isLoggedIn() || !isAdmin()) {
+if (!isLoggedIn() || !isManager()) {
     header('Location: /public/login.php');
     exit;
 }
@@ -115,7 +115,7 @@ if ($flightId) {
 }
 ?>
 
-<div class="container create-admin-container">
+<div class="container create-manager-container">
     <h2>✈️ Создание рейса</h2>
     
     <?php if ($error): ?>
@@ -126,7 +126,7 @@ if ($flightId) {
     <?php endif; ?>
     
     <?php if (!$flightId): ?>
-        <div class="create-admin-card">
+        <div class="create-manager-card">
             <h3><span class="icon">📅</span> Шаг 1: Данные рейса</h3>
             <form method="POST">
                 <div class="form-row">
@@ -145,7 +145,7 @@ if ($flightId) {
     <?php endif; ?>
     
     <?php if ($flightId): ?>
-        <div class="create-admin-card">
+        <div class="create-manager-card">
             <h3><span class="icon">🏢</span> Шаг 2: Добавьте отделы на рейс</h3>
             
             <div class="create-flight-info">
@@ -203,7 +203,7 @@ if ($flightId) {
             
             <div class="create-actions">
                 <a href="/public/dashboard.php" class="btn" style="text-decoration:none;">Завершить создание</a>
-                <a href="/admin/create_flight.php" class="btn btn-secondary" style="text-decoration:none;" onclick="return confirm('Вы уверены? Текущий рейс будет удалён!')">Начать заново</a>
+                <a href="/manager/create_flight.php" class="btn btn-secondary" style="text-decoration:none;" onclick="return confirm('Вы уверены? Текущий рейс будет удалён!')">Начать заново</a>
             </div>
         </div>
     <?php endif; ?>

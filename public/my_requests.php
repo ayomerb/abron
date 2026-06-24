@@ -22,7 +22,7 @@ if (!isLoggedIn()) {
 }
 
 // ===== ПРОВЕРКА РОЛИ =====
-if (isAdmin()) {
+if (isManager()) {
     header('Location: /public/dashboard.php');
     exit;
 }

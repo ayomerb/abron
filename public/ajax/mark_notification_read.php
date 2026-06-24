@@ -12,7 +12,7 @@ session_start();
 
 header('Content-Type: application/json');
 
-if (!isLoggedIn() || isAdmin()) {
+if (!isLoggedIn() || isManager()) {
     echo json_encode(['success' => false, 'error' => 'Unauthorized']);
     exit;
 }

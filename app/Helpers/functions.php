@@ -34,9 +34,9 @@ function getDB()
     return $pdo;
 }
 
-function isAdmin()
+function isManager()
 {
-    return isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'admin';
+    return isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'manager';
 }
 
 function isLoggedIn()
@@ -190,14 +190,14 @@ function getDepartments()
 // РЕЙСЫ
 // ============================================
 
-function createFlight($name, $date, $time, $adminId, $departmentId = null)
+function createFlight($name, $date, $time, $managerId, $departmentId = null)
 {
     $pdo = getDB();
     $stmt = $pdo->prepare("
         INSERT INTO flights (name, date, time, created_by, department_id, created_at) 
         VALUES (?, ?, ?, ?, ?, NOW())
     ");
-    $stmt->execute([$name, $date, $time, $adminId, $departmentId]);
+    $stmt->execute([$name, $date, $time, $managerId, $departmentId]);
     $flightId = $pdo->lastInsertId();
 
     saveFlightToArchive($flightId);

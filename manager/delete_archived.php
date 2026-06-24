@@ -1,12 +1,12 @@
 <?php
-// ===== ÏÎÄÊËÞ×ÀÅÌ ßÄÐÎ =====
+
 require_once __DIR__ . '/../app/autoload.php';
 require_once __DIR__ . '/../app/Helpers/functions.php';
 require_once __DIR__ . '/../config/config.php';
 
 session_start();
 
-if (!isLoggedIn() || !isAdmin()) {
+if (!isLoggedIn() || !isManager()) {
     header('Location: /login.php');
     exit;
 }

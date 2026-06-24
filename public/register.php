@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = $_POST['role'] ?? 'user';
 
     // ===== ЛОГИКА В ЗАВИСИМОСТИ ОТ РОЛИ =====
-    if ($role === 'admin') {
+    if ($role === 'manager') {
         $new_dept_name = trim($_POST['new_department_name'] ?? '');
         if (empty($new_dept_name)) {
             $error = 'Введите название отдела';
@@ -117,7 +117,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             
             <select name="role" id="roleSelect" required>
                 <option value="user">Пользователь</option>
-                <option value="admin">Руководитель</option>
+                <option value="manager">Руководитель</option>
             </select>
             
             <div class="department-section" id="departmentSection">
@@ -130,7 +130,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="hint">Выберите отдел, к которому вы относитесь</div>
             </div>
             
-            <div class="admin-department-section" id="adminDepartmentSection" style="display:none;">
+            <div class="manager-department-section" id="managerDepartmentSection" style="display:none;">
                 <input type="text" name="new_department_name" id="newDepartmentName" placeholder="Введите название вашего отдела">
                 <div class="hint">Введите название отдела, к которому вы принадлежите</div>
             </div>

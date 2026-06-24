@@ -10,7 +10,7 @@ require_once __DIR__ . '/../config/config.php';
 // ===== ПОДКЛЮЧАЕМ ШАПКУ =====
 require_once __DIR__ . '/../views/layouts/header.php';
 
-if (!isLoggedIn() || !isAdmin()) {
+if (!isLoggedIn() || !isManager()) {
     header('Location: /public/login.php');
     exit;
 }
@@ -154,7 +154,7 @@ $freeSeats = $totalSeats - $bookedSeats;
 $deptStats = getFlightDeptStats($flightId);
 
 // ===== ФУНКЦИЯ ОТРИСОВКИ МЕСТА =====
-function renderSeatAdmin($seatData, $isReadOnly = false)
+function renderSeatmanager($seatData, $isReadOnly = false)
 {
     if (!$seatData) {
         return '<div class="view-seat disabled">?</div>';
@@ -311,14 +311,14 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                 SELECT DISTINCT d.id, d.name 
                 FROM departments d
                 JOIN users u ON u.department_id = d.id
-                WHERE u.role = 'admin'
+                WHERE u.role = 'manager'
             ");
             $stmt->execute();
-            $adminDepts = $stmt->fetchAll(PDO::FETCH_ASSOC);
-            $adminDeptIds = array_column($adminDepts, 'id');
+            $managerDepts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+            $managerDeptIds = array_column($managerDepts, 'id');
 
             foreach ($departments as $dept):
-                if (in_array($dept['id'], $adminDeptIds))
+                if (in_array($dept['id'], $managerDeptIds))
                     continue;
                 ?>
                 <option value="<?= $dept['id'] ?>"><?= htmlspecialchars($dept['name']) ?></option>
@@ -354,7 +354,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeatsCount) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeatAdmin($seatData, $isReadOnly);
+                    echo renderSeatmanager($seatData, $isReadOnly);
                 }
             }
             echo '</div>';
@@ -364,7 +364,7 @@ function renderSeatAdmin($seatData, $isReadOnly = false)
                 $seatNum = ($row - 1) * 6 + $i + 1;
                 if ($seatNum <= $totalSeatsCount) {
                     $seatData = $seatMap[$seatNum] ?? null;
-                    echo renderSeatAdmin($seatData, $isReadOnly);
+                    echo renderSeatmanager($seatData, $isReadOnly);
                 }
             }
             echo '</div>';

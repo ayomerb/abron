@@ -16,7 +16,7 @@ if (!isLoggedIn()) {
 $userId = $_SESSION['user_id'];
 $userLogin = $_SESSION['user_login'];
 $userFullName = $_SESSION['user_full_name'] ?? '';
-$isAdmin = isAdmin();
+$isManager = isManager();
 $userDeptId = $_SESSION['user_department_id'] ?? null;
 $userDeptName = $_SESSION['user_department_name'] ?? null;
 
@@ -93,7 +93,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     // ===== ИЗМЕНЕНИЕ ОТДЕЛА (ТОЛЬКО ДЛЯ ПОЛЬЗОВАТЕЛЕЙ) =====
-    if (isset($_POST['update_department']) && !$isAdmin) {
+    if (isset($_POST['update_department']) && !$isManager) {
         $newDepartmentId = !empty($_POST['new_department']) ? (int) $_POST['new_department'] : null;
 
         $stmtUpdate = $pdo->prepare("UPDATE users SET department_id = ? WHERE id = ?");
@@ -172,7 +172,7 @@ $departments = getAllDepartments();
     </div>
     
     <!-- ===== ИЗМЕНЕНИЕ ОТДЕЛА (ТОЛЬКО ДЛЯ ПОЛЬЗОВАТЕЛЕЙ) ===== -->
-    <?php if (!$isAdmin): ?>
+    <?php if (!$isManager): ?>
     <div class="profile-card">
         <h3><span class="icon">🏢</span> Изменить отдел</h3>
         <div class="current-value">
@@ -200,7 +200,7 @@ $departments = getAllDepartments();
             <strong>ID пользователя:</strong> #<?= $userId ?>
         </p>
         <p style="color:#555; font-size:0.9rem; margin-bottom:5px;">
-            <strong>Роль:</strong> <?= $isAdmin ? 'Руководитель ' : 'Руководитель отдела ', htmlspecialchars($userDeptName) ?>
+            <strong>Роль:</strong> <?= $isManager ? 'Руководитель ' : 'Руководитель отдела ', htmlspecialchars($userDeptName) ?>
         </p>
         <p style="color:#555; font-size:0.9rem; margin-bottom:0;">
             <strong>Дата регистрации:</strong> <?= date('d.m.Y H:i', strtotime($user['created_at'] ?? 'now')) ?>

@@ -132,7 +132,7 @@ body {
         border: 1px solid #2a7a4a;
     }
 
-    .user-info .badge-admin {
+    .user-info .badge-manager {
         background: #2a3a7a;
         color: #8fafff;
         border: 1px solid #4a6abf;
@@ -305,14 +305,14 @@ body {
         margin-bottom: 20px;
     }
 
-.dash-admin-panel {
+.dash-manager-panel {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 20px;
     margin: 20px 0;
 }
 
-    .dash-admin-panel .dash-card {
+    .dash-manager-panel .dash-card {
         background: white;
         padding: 20px;
         border-radius: 16px;
@@ -321,26 +321,26 @@ body {
         text-align: center;
     }
 
-        .dash-admin-panel .dash-card:hover {
+        .dash-manager-panel .dash-card:hover {
             transform: translateY(-4px);
         }
 
-        .dash-admin-panel .dash-card .icon {
+        .dash-manager-panel .dash-card .icon {
             font-size: 2.5rem;
         }
 
-        .dash-admin-panel .dash-card h3 {
+        .dash-manager-panel .dash-card h3 {
             margin: 10px 0;
             color: #333;
         }
 
-        .dash-admin-panel .dash-card p {
+        .dash-manager-panel .dash-card p {
             color: #666;
             font-size: 0.9rem;
             margin-bottom: 15px;
         }
 
-        .dash-admin-panel .dash-card .btn {
+        .dash-manager-panel .dash-card .btn {
             display: inline-block;
             padding: 10px 30px;
             background: linear-gradient(135deg, #667eea, #764ba2);
@@ -353,16 +353,16 @@ body {
             cursor: pointer;
         }
 
-            .dash-admin-panel .dash-card .btn:hover {
+            .dash-manager-panel .dash-card .btn:hover {
                 transform: scale(1.05);
                 box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
             }
 
-        .dash-admin-panel .dash-card .btn-secondary {
+        .dash-manager-panel .dash-card .btn-secondary {
             background: #888;
         }
 
-            .dash-admin-panel .dash-card .btn-secondary:hover {
+            .dash-manager-panel .dash-card .btn-secondary:hover {
                 background: #666;
             }
 
@@ -1931,7 +1931,7 @@ body {
     font-size: 0.8rem;
 }
 
-    .profile-role.admin {
+    .profile-role.manager {
         background: #e8d5f5;
         color: #6c3483;
     }
@@ -1942,7 +1942,7 @@ body {
     }
 
 /* ============================================
-   АРХИВ (admin/archived_flights.php)
+   АРХИВ (manager/archived_flights.php)
    ============================================ */
 .archive-container {
     max-width: 1100px;
@@ -2260,7 +2260,7 @@ body {
 }
 
 /* ============================================
-   УПРАВЛЕНИЕ РЕЙСАМИ (admin/manage_flights.php)
+   УПРАВЛЕНИЕ РЕЙСАМИ (manager/manage_flights.php)
    ============================================ */
 .manage-container {
     max-width: 1100px;
@@ -2459,18 +2459,18 @@ body {
     }
 
 /* ============================================
-   СОЗДАНИЕ РЕЙСА (admin/create_flight.php)
+   СОЗДАНИЕ РЕЙСА (manager/create_flight.php)
    ============================================ */
-.create-admin-container {
+.create-manager-container {
     max-width: 700px;
     margin: 0 auto;
 }
-        .create-admin-container h2{
+        .create-manager-container h2{
         position: relative;
         top: -4px;
     }
 
-.create-admin-card {
+.create-manager-card {
     background: white;
     padding: 25px;
     border-radius: 16px;
@@ -2478,7 +2478,7 @@ body {
     margin-bottom: 20px;
 }
 
-    .create-admin-card h3 {
+    .create-manager-card h3 {
         margin-bottom: 15px;
         color: #333;
         display: flex;
@@ -2486,12 +2486,12 @@ body {
         gap: 10px;
     }
 
-        .create-admin-card h3 .icon {
+        .create-manager-card h3 .icon {
             font-size: 1.3rem;
         }
 
-    .create-admin-card input,
-    .create-admin-card select {
+    .create-manager-card input,
+    .create-manager-card select {
         width: 100%;
         padding: 10px;
         border: 2px solid #e0e0e0;
@@ -2502,26 +2502,26 @@ body {
         transition: border-color 0.3s;
     }
 
-        .create-admin-card input:focus,
-        .create-admin-card select:focus {
+        .create-manager-card input:focus,
+        .create-manager-card select:focus {
             border-color: #667eea;
             outline: none;
             box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
         }
 
-    .create-admin-card .form-row {
+    .create-manager-card .form-row {
         display: flex;
         gap: 10px;
         flex-wrap: wrap;
     }
 
-        .create-admin-card .form-row input,
-        .create-admin-card .form-row select {
+        .create-manager-card .form-row input,
+        .create-manager-card .form-row select {
             flex: 1;
             min-width: 150px;
         }
 
-    .create-admin-card .btn {
+    .create-manager-card .btn {
         padding: 10px 20px;
         background: linear-gradient(135deg, #667eea, #764ba2);
         color: white;
@@ -2533,16 +2533,16 @@ body {
         transition: transform 0.2s, box-shadow 0.2s;
     }
 
-        .create-admin-card .btn:hover {
+        .create-manager-card .btn:hover {
             transform: scale(1.02);
             box-shadow: 0 4px 15px rgba(102, 126, 234, 0.3);
         }
 
-    .create-admin-card .btn-secondary {
+    .create-manager-card .btn-secondary {
         background: #888;
     }
 
-        .create-admin-card .btn-secondary:hover {
+        .create-manager-card .btn-secondary:hover {
             background: #666;
             box-shadow: 0 4px 15px rgba(136, 136, 136, 0.3);
         }
@@ -2622,7 +2622,7 @@ body {
 }
 
 /* ============================================
-   ПРОСМОТР РЕЙСА (admin/view_flight.php)
+   ПРОСМОТР РЕЙСА (manager/view_flight.php)
    ============================================ */
 .view-container {
     max-width: 1100px;
@@ -3165,7 +3165,7 @@ body {
     }
 
 /* ============================================
-   ПРОСМОТР АРХИВНОГО РЕЙСА (admin/view_archived.php)
+   ПРОСМОТР АРХИВНОГО РЕЙСА (manager/view_archived.php)
    ============================================ */
 .archived-view-container {
     max-width: 1100px;
@@ -4114,7 +4114,7 @@ body {
    АДАПТИВНОСТЬ
    ============================================ */
 @media (max-width: 700px) {
-    .dash-admin-panel {
+    .dash-manager-panel {
         grid-template-columns: 1fr;
     }
 
@@ -4280,7 +4280,7 @@ body {
             justify-content: center;
         }
 
-    .create-admin-container .form-row {
+    .create-manager-container .form-row {
         flex-direction: column;
     }
 
@@ -5841,4 +5841,38 @@ html, body {
         padding: 2px 3px;
         gap: 2px;
     }
+}
+
+/* ===== КНОПКИ ПОИСКА В view_db ===== */
+.viewdb-search .btn-search {
+    padding: 12px 28px;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.viewdb-search .btn-search:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 20px rgba(102, 126, 234, 0.3);
+}
+
+.viewdb-search .btn-reset {
+    padding: 12px 28px;
+    background: #e53935;
+    color: #fff;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 1rem;
+    transition: all 0.3s ease;
+}
+
+.viewdb-search .btn-reset:hover {
+    transform: scale(1.05);
+    box-shadow: 0 4px 20px rgba(229, 57, 53, 0.3);
 }
