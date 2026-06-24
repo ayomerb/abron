@@ -250,8 +250,6 @@ else {
             <div class="dash-section-header">
                 <h3>✈️ Доступные рейсы <span class="badge"><?= $totalRecords ?? 0 ?></span></h3>
             </div>
-            
-            <div class="dash-flights-list-container">
                 <form method="GET" class="dash-filter-section" id="filterForm">
                     <div class="filter-group">
                         <label>🔍 Поиск:</label>
@@ -265,8 +263,8 @@ else {
                         <label>По:</label>
                         <input type="date" name="date_to" value="<?= htmlspecialchars($_GET['date_to'] ?? '') ?>">
                     </div>
-                    <button type="submit" class="btn-filter">🔍 Применить</button>
-                    <button type="button" class="btn-reset" onclick="dashResetFilter()">✕ Сбросить</button>
+                    <button type="submit" class="btn-filter">Применить</button>
+                    <button type="button" class="btn-reset" onclick="dashResetFilter()">Сбросить</button>
                     
                     <?php if (isset($_GET['search']) || isset($_GET['date_from']) || isset($_GET['date_to'])): ?>
                         <span class="filter-result">Найдено: <strong><?= $totalRecords ?? 0 ?></strong> рейсов</span>

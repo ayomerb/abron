@@ -121,14 +121,14 @@ $flights = $stmt->fetchAll(PDO::FETCH_ASSOC);
                 <input type="text" name="search" placeholder="Название рейса..." value="<?= htmlspecialchars($search) ?>">
             </div>
             <div class="filter-group">
-                <label>📅 С:</label>
+                <label>С:</label>
                 <input type="date" name="date_from" value="<?= htmlspecialchars($dateFrom ?? '') ?>">
             </div>
             <div class="filter-group">
                 <label>По:</label>
                 <input type="date" name="date_to" value="<?= htmlspecialchars($dateTo ?? '') ?>">
             </div>
-            <button type="submit" class="btn-filter">🔍 Применить</button>
+            <button type="submit" class="btn-filter">Применить</button>
             <button type="button" class="btn-reset" onclick="manageResetFilter()">✕ Сбросить</button>
             <?php if ($search || $dateFrom || $dateTo): ?>
                 <span class="filter-result">📊 Найдено: <strong><?= $totalRecords ?></strong> рейсов</span>

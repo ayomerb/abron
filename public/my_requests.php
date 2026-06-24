@@ -31,6 +31,8 @@ $userId = (int) $_SESSION['user_id'];
 $userDeptId = (int) ($_SESSION['user_department_id'] ?? 0);
 $error = '';
 $success = '';
+$keepModalOpen = false;
+$modalData = [];
 
 // ===== ПАГИНАЦИЯ =====
 $perPage = 5;
@@ -47,21 +49,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['create_request'])) {
 
     if (empty($flightId)) {
         $error = 'Выберите рейс';
+        $keepModalOpen = true;
     } elseif (empty($occupantName)) {
         $error = 'Введите ФИО подопечного';
+        $keepModalOpen = true;
     } elseif (empty($occupantEmployeeId)) {
         $error = 'Введите табельный номер';
+        $keepModalOpen = true;
     } elseif (empty($reason)) {
         $error = 'Укажите причину запроса';
+        $keepModalOpen = true;
     } else {
         $result = createFlightRequest($flightId, $userId, $occupantName, $occupantEmployeeId, $reason);
         if ($result['success']) {
             $success = $result['message'];
+            $keepModalOpen = false;
         } else {
             $error = $result['error'];
+            $keepModalOpen = true;
         }
     }
+
+    // Если ошибка — сохраняем данные для модалки
+    if ($keepModalOpen) {
+        $modalData = [
+            'flight_id' => $flightId,
+            'occupant_name' => $occupantName,
+            'occupant_employee_id' => $occupantEmployeeId,
+            'reason' => $reason
+        ];
+    }
 }
+
+// ===== ПЕРЕМЕННЫЕ ДЛЯ СОХРАНЕНИЯ ДАННЫХ В МОДАЛКЕ =====
+$modalFlightId = isset($modalData['flight_id']) ? $modalData['flight_id'] : '';
+$modalOccupantName = isset($modalData['occupant_name']) ? $modalData['occupant_name'] : '';
+$modalOccupantEmployeeId = isset($modalData['occupant_employee_id']) ? $modalData['occupant_employee_id'] : '';
+$modalReason = isset($modalData['reason']) ? $modalData['reason'] : '';
+$showModal = isset($keepModalOpen) && $keepModalOpen === true;
 
 // ===== ОБРАБОТКА ОТМЕНЫ ЗАПРОСА =====
 if (isset($_GET['cancel']) && isset($_GET['id'])) {
@@ -150,7 +175,7 @@ $unreadCount = getUnreadNotificationsCount($userId);
         </div>
     </div>
     
-    <?php if ($error): ?>
+    <?php if ($error && !$keepModalOpen): ?>
         <div class="message error"><?= htmlspecialchars($error) ?></div>
     <?php endif; ?>
     <?php if ($success): ?>
@@ -310,7 +335,7 @@ $unreadCount = getUnreadNotificationsCount($userId);
 </div>
 
 <!-- ===== МОДАЛЬНОЕ ОКНО СОЗДАНИЯ ЗАПРОСА ===== -->
-<div class="modal-overlay" id="createRequestModal" style="display:none;">
+<div class="modal-overlay" id="createRequestModal" style="display:<?= $showModal ? 'flex' : 'none' ?>;">
     <div class="modal-content">
         <div class="modal-header">
             <h3>Создать запрос на место</h3>
@@ -318,38 +343,59 @@ $unreadCount = getUnreadNotificationsCount($userId);
         </div>
         <form method="POST" id="createRequestForm">
             <div class="modal-body">
+                <?php if ($error && $keepModalOpen): ?>
+                    <div class="message error" style="margin-bottom:15px;"><?= htmlspecialchars($error) ?></div>
+                <?php endif; ?>
+                
                 <div class="form-group">
-                    <label>Выберите рейс <span class="required">*</span></label>
-                    <input type="text" id="flightSearchInput" placeholder="🔍 Поиск рейса..." onkeyup="filterFlights()">
-                    <div class="flight-select-wrapper">
-                        <select name="flight_id" id="flightSelect" size="5" required>
-                            <?php foreach ($activeFlights as $flight): ?>
-                                <option value="<?= $flight['id'] ?>" data-name="<?= strtolower(htmlspecialchars($flight['name'])) ?>" data-date="<?= $flight['date'] ?>">
-                                    ✈️ <?= htmlspecialchars($flight['name']) ?> 
-                                    (<?= date('d.m.Y', strtotime($flight['date'])) ?> <?= $flight['time'] ?>)
-                                    — Свободно: <?= $flight['free_seats'] ?? 0 ?>
-                                </option>
-                            <?php endforeach; ?>
-                        </select>
+    <label>Выберите рейс <span class="required">*</span></label>
+    <div class="flight-select-wrapper">
+        <input type="text" id="flightSearchInput" placeholder="🔍 Нажмите для выбора рейса..." readonly style="width:100%; padding:10px 14px; border:2px solid #e0e0e0; border-radius:8px; font-size:0.95rem; cursor:pointer; background:white; box-sizing:border-box;">
+        <div class="flight-options-list" id="flightOptionsList" style="display:none;">
+            <?php foreach ($activeFlights as $flight):
+                $pdo = getDB();
+                $stmt = $pdo->prepare("
+                    SELECT id FROM flight_departments 
+                    WHERE flight_id = ? AND department_id = ?
+                ");
+                $stmt->execute([$flight['id'], $userDeptId]);
+                $isAvailable = $stmt->fetch() ? true : false;
+                $statusClass = $isAvailable ? 'status-available' : 'status-unavailable';
+                $selected = ($modalFlightId == $flight['id']) ? 'selected' : '';
+                ?>
+                <div class="flight-option <?= $statusClass ?> <?= $selected ?>" 
+                     data-flight-id="<?= $flight['id'] ?>"
+                     data-name="<?= htmlspecialchars($flight['name']) ?>"
+                     data-date="<?= $flight['date'] ?>"
+                     onclick="selectFlight(this)">
+                    <div class="flight-option-info">
+                        <span class="flight-option-name <?= $statusClass ?>"><?= htmlspecialchars($flight['name']) ?></span>
+                        <span class="flight-option-date">📅 <?= date('d.m.Y', strtotime($flight['date'])) ?> 🕐 <?= $flight['time'] ?></span>
+                        <span class="flight-option-seats">Свободно: <?= $flight['free_seats'] ?? 0 ?></span>
                     </div>
-                    <?php if (empty($activeFlights)): ?>
-                        <div class="hint error">⚠️ Нет активных рейсов</div>
-                    <?php endif; ?>
                 </div>
+            <?php endforeach; ?>
+        </div>
+        <input type="hidden" name="flight_id" id="selectedFlightId" value="<?= htmlspecialchars($modalFlightId) ?>">
+    </div>
+    <?php if (empty($activeFlights)): ?>
+        <div class="hint error">⚠️ Нет активных рейсов</div>
+    <?php endif; ?>
+</div>
                 
                 <div class="form-group">
                     <label>ФИО подопечного <span class="required">*</span></label>
-                    <input type="text" name="occupant_name" placeholder="Иванов Иван Иванович" required>
+                    <input type="text" name="occupant_name" placeholder="Иванов Иван Иванович" value="<?= htmlspecialchars($modalOccupantName) ?>" required>
                 </div>
                 
                 <div class="form-group">
                     <label>Табельный номер <span class="required">*</span></label>
-                    <input type="text" name="occupant_employee_id" placeholder="12345" required>
+                    <input type="text" name="occupant_employee_id" placeholder="12345" value="<?= htmlspecialchars($modalOccupantEmployeeId) ?>" required>
                 </div>
                 
                 <div class="form-group">
                     <label>Причина запроса <span class="required">*</span></label>
-                    <textarea name="reason" placeholder="Опишите причину..." rows="3" required></textarea>
+                    <textarea name="reason" placeholder="Опишите причину..." rows="3" required><?= htmlspecialchars($modalReason) ?></textarea>
                 </div>
             </div>
             <div class="modal-footer">
@@ -383,27 +429,93 @@ document.getElementById('createRequestModal').addEventListener('click', function
     }
 });
 
-// ===== МИНИ-ПОИСК РЕЙСОВ =====
+// ===== ОТКРЫТИЕ/ЗАКРЫТИЕ СПИСКА РЕЙСОВ =====
+document.addEventListener('DOMContentLoaded', function() {
+    const input = document.getElementById('flightSearchInput');
+    const list = document.getElementById('flightOptionsList');
+    
+    if (input && list) {
+        function toggleList() {
+            if (list.style.display === 'none') {
+                list.style.display = 'block';
+                // Очищаем поле поиска при открытии
+                input.value = '';
+                // Показываем все опции
+                document.querySelectorAll('.flight-option').forEach(el => {
+                    el.style.display = 'flex';
+                });
+                filterFlights();
+            } else {
+                list.style.display = 'none';
+            }
+        }
+        
+        input.addEventListener('click', toggleList);
+        
+        document.addEventListener('click', function(e) {
+            const wrapper = document.querySelector('.flight-select-wrapper');
+            if (wrapper && !wrapper.contains(e.target)) {
+                list.style.display = 'none';
+            }
+        });
+    }
+});
+
+// ===== ВЫБОР РЕЙСА =====
+function selectFlight(element) {
+    document.querySelectorAll('.flight-option').forEach(el => {
+        el.classList.remove('selected');
+    });
+    
+    element.classList.add('selected');
+    
+    const flightId = element.dataset.flightId;
+    document.getElementById('selectedFlightId').value = flightId;
+    
+    // ===== ПОЛНАЯ ИНФОРМАЦИЯ В ПОЛЕ =====
+    const flightName = element.dataset.name;
+    const date = element.querySelector('.flight-option-date')?.textContent || '';
+    const seats = element.querySelector('.flight-option-seats')?.textContent || '';
+    const statusClass = element.classList.contains('status-available') ? 'status-available' : 'status-unavailable';
+    
+    const input = document.getElementById('flightSearchInput');
+    
+    // Формируем HTML с цветом только для названия
+    const color = statusClass === 'status-available' ? '#4CAF50' : '#e53935';
+    input.value = flightName + ' | ' + date + ' | ' + seats;
+    input.style.color = '#333'; // основной цвет текста
+    input.style.fontWeight = '400';
+    
+    // Сохраняем информацию о цвете в data-атрибуте для восстановления
+    input.dataset.flightName = flightName;
+    input.dataset.color = color;
+    
+    document.getElementById('flightOptionsList').style.display = 'none';
+    
+    // Сбрасываем фильтр
+    document.querySelectorAll('.flight-option').forEach(el => {
+        el.style.display = 'flex';
+    });
+}
+// ===== ФИЛЬТРАЦИЯ РЕЙСОВ =====
 function filterFlights() {
     const input = document.getElementById('flightSearchInput');
-    const select = document.getElementById('flightSelect');
     const filter = input.value.toLowerCase();
-    const options = select.options;
+    const options = document.querySelectorAll('.flight-option');
     let hasVisible = false;
     
-    for (let i = 0; i < options.length; i++) {
-        const option = options[i];
-        const text = option.textContent.toLowerCase();
+    options.forEach(option => {
         const name = option.dataset.name || '';
         const date = option.dataset.date || '';
+        const text = option.textContent.toLowerCase();
         
         if (text.includes(filter) || name.includes(filter) || date.includes(filter)) {
-            option.style.display = '';
+            option.style.display = 'flex';
             hasVisible = true;
         } else {
             option.style.display = 'none';
         }
-    }
+    });
     
     const noResult = document.getElementById('noFlightResult');
     if (!hasVisible) {
@@ -412,14 +524,14 @@ function filterFlights() {
             msg.id = 'noFlightResult';
             msg.style.cssText = 'padding:15px; text-align:center; color:#888; font-size:0.9rem;';
             msg.textContent = '📭 Рейсов не найдено';
-            select.parentNode.appendChild(msg);
+            document.getElementById('flightOptionsList').appendChild(msg);
         }
     } else {
         if (noResult) noResult.remove();
     }
 }
 
-// Сброс поиска при закрытии модалки
+// ===== СБРОС ПРИ ЗАКРЫТИИ МОДАЛКИ =====
 document.addEventListener('DOMContentLoaded', function() {
     const modal = document.getElementById('createRequestModal');
     if (modal) {
@@ -428,11 +540,35 @@ document.addEventListener('DOMContentLoaded', function() {
                 const input = document.getElementById('flightSearchInput');
                 if (input) {
                     input.value = '';
-                    filterFlights();
                 }
+                document.querySelectorAll('.flight-option').forEach(el => {
+                    el.classList.remove('selected');
+                });
+                document.getElementById('selectedFlightId').value = '';
+                document.getElementById('flightOptionsList').style.display = 'none';
             }
         });
         observer.observe(modal, { attributes: true, attributeFilter: ['style'] });
     }
 });
+
+// ===== АВТО-ВОССТАНОВЛЕНИЕ ВЫБРАННОГО РЕЙСА =====
+<?php if ($modalFlightId): ?>
+document.addEventListener('DOMContentLoaded', function() {
+    const selectedId = '<?= $modalFlightId ?>';
+    document.querySelectorAll('.flight-option').forEach(el => {
+        if (el.dataset.flightId === selectedId) {
+            el.classList.add('selected');
+            document.getElementById('flightSearchInput').value = el.dataset.name;
+        }
+    });
+});
+<?php endif; ?>
+
+// ===== АВТО-ОТКРЫТИЕ МОДАЛКИ ПРИ ОШИБКЕ =====
+<?php if ($keepModalOpen): ?>
+document.addEventListener('DOMContentLoaded', function() {
+    openCreateRequestModal();
+});
+<?php endif; ?>
 </script>

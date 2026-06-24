@@ -492,13 +492,12 @@ body {
             transform: scale(1.03);
         }
 
-.dash-flights-list-container {
-    background: white;
+/*.dash-flights-list-container {
     border-radius: 12px;
     padding: 20px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
     margin-top: 5px;
-}
+}*/
 
 .dash-flights-list {
     display: flex;
@@ -663,7 +662,7 @@ body {
     }
 
     .dash-filter-section .btn-filter {
-        padding: 6px 20px;
+        padding: 6px 16px;
         background: linear-gradient(135deg, #667eea, #764ba2);
         color: white;
         border: none;
@@ -798,6 +797,96 @@ body {
     }
 
 
+/* ===== СПИСОК РЕЙСОВ ДЛЯ ЗАПРОСА ===== */
+.flight-options-list {
+    border: 2px solid #e0e0e0;
+    border-radius: 8px;
+    max-height: 220px;
+    overflow-y: auto;
+    background: white;
+}
+
+    .flight-options-list::-webkit-scrollbar {
+        width: 4px;
+    }
+
+    .flight-options-list::-webkit-scrollbar-track {
+        background: #f0f0f0;
+    }
+
+    .flight-options-list::-webkit-scrollbar-thumb {
+        background: #ccc;
+        border-radius: 4px;
+    }
+
+.flight-option {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid #f0f0f0;
+    cursor: pointer;
+    transition: all 0.2s;
+    border-left: px solid #ccc;
+}
+
+    .flight-option:hover {
+        background: #f8f9ff;
+    }
+
+    .flight-option:last-child {
+        border-bottom: none;
+    }
+
+    .flight-option.status-available {
+        border-left-color: #4CAF50;
+    }
+
+    .flight-option.status-unavailable {
+        border-left-color: #e53935;
+    }
+
+    .flight-option.selected {
+        background: #f0f4ff;
+        border-left-color: #667eea !important;
+    }
+
+.flight-option-info {
+    display: flex;
+    gap: 15px;
+    flex-wrap: wrap;
+    align-items: center;
+    flex: 1;
+}
+
+.flight-option-name {
+    font-weight: 600;
+    color: #333;
+    font-size: 0.95rem;
+}
+
+.flight-option-date {
+    color: #666;
+    font-size: 0.85rem;
+}
+
+.flight-option-seats {
+    color: #888;
+    font-size: 0.8rem;
+}
+
+.flight-option-name.status-available {
+    color: #4CAF50;
+}
+
+.flight-option-name.status-unavailable {
+    color: #e53935;
+}
+
+/* Убираем статус-текст */
+.flight-option-status {
+    display: none;
+}
 /* ===== СТАТУСЫ РЕЙСОВ ===== */
 .flight-status {
     font-size: 0.65rem;
@@ -1643,7 +1732,7 @@ body {
    ============================================ */
 
 /* ===== МИНИ-ПОИСК В МОДАЛЬНОМ ОКНЕ ===== */
-.flight-select-wrapper {
+/*.flight-select-wrapper {
     position: relative;
     border: 2px solid #e0e0e0;
     border-radius: 8px;
@@ -1654,7 +1743,7 @@ body {
     .flight-select-wrapper:focus-within {
         border-color: #667eea;
         box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-    }
+    }*/
 
 #flightSelect {
     width: 100%;
@@ -1709,6 +1798,8 @@ body {
 
     .profile-container h2 {
         margin-bottom: 5px;
+        position: relative;
+        top: -2px;
     }
 
     .profile-container .subtitle {

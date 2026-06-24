@@ -215,7 +215,6 @@ function buildPaginationUrl($page)
                 </div>
                 <div class="actions">
                     <a href="view_archived.php?id=<?= $flight['id'] ?>" class="btn-small btn-view">Просмотр</a>
-                    <button class="btn-small btn-delete" onclick="archiveDeleteArchived(<?= $flight['id'] ?>)">Удалить</button>
                 </div>
             </div>
         <?php endforeach; ?>

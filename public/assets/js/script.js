@@ -819,7 +819,7 @@ function toggleNotifications() {
                 const dateObj = new Date(n.flight_date);
                 const dateStr = dateObj.toLocaleDateString();
                 const timeStr = n.flight_time.substring(0, 5);
-                dateTimeInfo = `<div class="notification-datetime">📅 ${dateStr} 🕐 ${timeStr}</div>`;
+                dateTimeInfo = `<div class="notification-datetime">✈️ ${n.flight_name} | 📅 ${dateStr} 🕐 ${timeStr}</div>`;
             }
 
             let reasonInfo = '';

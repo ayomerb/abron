@@ -2,12 +2,10 @@
 session_start();
 $pageTitle = 'Мой профиль';
 
-// ===== ПОДКЛЮЧАЕМ ЯДРО =====
 require_once __DIR__ . '/../app/autoload.php';
 require_once __DIR__ . '/../app/Helpers/functions.php';
 require_once __DIR__ . '/../config/config.php';
 
-// ===== ПОДКЛЮЧАЕМ ШАПКУ =====
 require_once __DIR__ . '/../views/layouts/header.php';
 
 if (!isLoggedIn()) {
@@ -121,7 +119,7 @@ $departments = getAllDepartments();
 ?>
 
 <div class="container profile-container">
-    <h2>👤 Мой профиль</h2>
+    <h2>Мой профиль</h2>
     
     <?php if ($error): ?>
         <div class="message error"><?= htmlspecialchars($error) ?></div>
