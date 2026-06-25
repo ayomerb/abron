@@ -200,7 +200,7 @@ $departments = getAllDepartments();
             <strong>ID пользователя:</strong> #<?= $userId ?>
         </p>
         <p style="color:#555; font-size:0.9rem; margin-bottom:5px;">
-            <strong>Роль:</strong> <?= $isManager ? 'Руководитель ' : 'Руководитель отдела ', htmlspecialchars($userDeptName) ?>
+            <strong>Отдел:</strong> <?= $isManager ? 'Представитель отдела ' : 'Представитель отдела ', htmlspecialchars($userDeptName) ?>
         </p>
         <p style="color:#555; font-size:0.9rem; margin-bottom:0;">
             <strong>Дата регистрации:</strong> <?= date('d.m.Y H:i', strtotime($user['created_at'] ?? 'now')) ?>

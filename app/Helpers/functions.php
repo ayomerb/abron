@@ -474,8 +474,12 @@ function isFlightLocked($flightDate, $flightTime, $hours = 2)
  * @param string $flightTime Время рейса (H:i:s или H:i)
  * @return array ['status' => 'active'|'locked'|'completed', 'label' => 'Активен'|'Скоро вылет'|'Завершён']
  */
-function getFlightStatus($flightDate, $flightTime)
+function getFlightStatus($flightDate, $flightTime, $status = null)
 {
+    if ($status === 'cancelled') {
+        return ['status' => 'cancelled', 'label' => 'Отменен', 'class' => 'status-cancelled'];
+    }
+
     $flightDateTime = strtotime($flightDate . ' ' . $flightTime);
     $currentTime = time();
     $lockTime = $flightDateTime - (2 * 3600); // За 2 часа до вылета

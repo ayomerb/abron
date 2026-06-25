@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 <div class="auth-container">
     <div class="auth-card">
-        <h1>✈️ Вход</h1>
+        <h1>Вход</h1>
         <div class="subtitle">Войдите для доступа к системе</div>
         
         <?php if ($error): ?>

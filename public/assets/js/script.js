@@ -796,6 +796,15 @@ function toggleNotifications() {
                 `;
             }
 
+            // Отмененный рейс
+            if (n.type === 'flight_cancelled') {
+                actions = `
+                    <div class="notification-actions">
+                        <span class="status-badge cancelled">❌ Рейс отменен</span>
+                    </div>
+                `;
+            }
+
             // Отклоненный или истекший
             if (n.type === 'request_rejected' || n.type === 'request_expired') {
                 actions = `

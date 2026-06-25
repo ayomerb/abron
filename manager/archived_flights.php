@@ -100,7 +100,16 @@ if ($userDeptId) {
 }
 
 // ===== MySQL: LIMIT и OFFSET =====
-$sql .= " ORDER BY af.date DESC, af.time DESC LIMIT " . (int) $perPage . " OFFSET " . (int) $offset;
+$sql .= " ORDER BY 
+    CASE af.status 
+        WHEN 'active' THEN 1 
+        WHEN 'cancelled' THEN 2 
+        WHEN 'completed' THEN 2 
+        ELSE 3 
+    END, 
+    af.date DESC, 
+    af.time DESC 
+    LIMIT " . (int) $perPage . " OFFSET " . (int) $offset;
 
 $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
@@ -187,7 +196,7 @@ function buildPaginationUrl($page)
     
     <?php if (!empty($archivedFlights) && is_array($archivedFlights)): ?>
         <?php foreach ($archivedFlights as $flight):
-            $flightStatus = getFlightStatus($flight['date'], $flight['time']);
+            $flightStatus = getFlightStatus($flight['date'], $flight['time'], $flight['status'] ?? null);
             ?>
             <div class="archive-flight-card">
                 <div class="info">

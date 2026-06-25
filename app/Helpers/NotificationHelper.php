@@ -172,4 +172,38 @@ function hasActiveRequestsForUser($userId)
     $stmt->execute([$userId, $userId]);
     return (int) $stmt->fetch()['count'] > 0;
 }
+
+/**
+ * Получить список отделов на рейсе (для уведомлений об отмене)
+ */
+function getDepartmentsOnFlight($flightId)
+{
+    $pdo = getDB();
+    $stmt = $pdo->prepare("
+        SELECT DISTINCT fd.department_id 
+        FROM flight_departments fd
+        WHERE fd.flight_id = ?
+    ");
+    $stmt->execute([$flightId]);
+    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+}
+
+/**
+ * Получить всех пользователей из списка отделов
+ */
+function getUsersByDepartments($departmentIds)
+{
+    if (empty($departmentIds)) {
+        return [];
+    }
+    
+    $pdo = getDB();
+    $placeholders = implode(',', array_fill(0, count($departmentIds), '?'));
+    $stmt = $pdo->prepare("
+        SELECT id FROM users 
+        WHERE department_id IN ($placeholders) AND role = 'user'
+    ");
+    $stmt->execute($departmentIds);
+    return $stmt->fetchAll(PDO::FETCH_COLUMN);
+}
 ?>

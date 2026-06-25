@@ -207,9 +207,6 @@ else {
                             <div>
                                 <div class="dash-flight-name">
                                     ✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?>
-                                    <span class="flight-status <?= $flightStatus['class'] ?>">
-                                        <?= $flightStatus['label'] ?>
-                                    </span>
                                 </div>
                                 <div class="dash-flight-meta">
                                     <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>

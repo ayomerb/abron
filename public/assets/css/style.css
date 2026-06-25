@@ -391,6 +391,8 @@ body {
             border-radius: 12px;
             font-size: 0.75rem;
             font-weight: 600;
+            position: relative;
+            top: -2px;
         }
 
 .dash-flights-grid {
@@ -593,7 +595,7 @@ body {
 
     .dash-flight-row.upcoming {
         border-left-color: #FF9800;
-        background: #fff8e1;
+        background: white;
     }
 
         .dash-flight-row.upcoming:hover {
@@ -919,6 +921,12 @@ body {
 .status-completed {
     background: #f8d7da;
     color: #721c24;
+}
+
+.status-cancelled {
+    background: #f5e6d3;
+    color: #5d4037;
+    border: 1px solid #d7ccc8;
 }
 
 @keyframes pulse-lock {
@@ -1818,6 +1826,7 @@ body {
         margin-bottom: 5px;
         position: relative;
         top: -2px;
+        left: 14px;
     }
 
     .profile-container .subtitle {
@@ -2467,7 +2476,7 @@ body {
 }
         .create-manager-container h2{
         position: relative;
-        top: -4px;
+        top: -10px;
     }
 
 .create-manager-card {
@@ -3205,7 +3214,7 @@ body {
         color: white;
         padding: 2px 14px;
         border-radius: 12px;
-        font-size: 0.7rem;
+        font-size: 0.8rem;
         font-weight: 600;
     }
 

@@ -124,7 +124,7 @@ function renderSeatArchived($seatData)
         <div>
             <div class="flight-title">
                 ✈️ <?= htmlspecialchars($flight['name'] ?? 'Рейс') ?>
-                <span class="flight-badge">📦 Архив</span>
+                <span class="flight-badge">Архив</span>
             </div>
             <div class="flight-meta">
                 <span>📅 <?= date('d.m.Y', strtotime($flight['date'])) ?></span>
@@ -143,7 +143,7 @@ function renderSeatArchived($seatData)
     </div>
     
     <div class="archived-view-note">
-        📦 Этот рейс находится в архиве. Все данные сохранены на момент отбытия.
+        Этот рейс находится в архиве. Все данные сохранены на момент отбытия.
     </div>
     
     <div class="archived-view-stats-grid">
